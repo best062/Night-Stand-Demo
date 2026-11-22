@@ -13,6 +13,6 @@ MonoBehaviour:
   m_Name: Anomaly_HitAndRun
   m_EditorClassIdentifier: Assembly-CSharp::NightStand.Data.AnomalyDataSO
   anomalyName: Hit & Run
-  appearWave: 2
+  appearWave: 1
   vehicleClue: Front bumper has blood stains and heavy damage!
   abnormalDialogues: []

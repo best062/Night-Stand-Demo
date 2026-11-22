@@ -25,6 +25,12 @@ namespace NightStand.Items
         [Header("Desk Spawn Points")]
         [SerializeField] private List<DeskSpawnEntry> spawnEntries = new List<DeskSpawnEntry>();
 
+        [Header("Side Quest Intel Spawn (Phase 5)")]
+        [SerializeField] private Transform sideQuestDocSpawnPoint;
+        [SerializeField] private GameObject sideQuestDocPrefab;
+
+        private GameObject activeSideQuestDocInstance;
+
         private void Start()
         {
             SpawnAllInitialItems();
@@ -77,6 +83,33 @@ namespace NightStand.Items
             }
 
             return instance;
+        }
+
+        /// <summary>
+        /// เสกเอกสารคำใบ้ Side Quest ลงบนโต๊ะทันทีเมื่อผู้เล่นกดรับภารกิจที่ตู้ Terminal
+        /// </summary>
+        public GameObject SpawnSideQuestDocument(DocumentDataSO docData)
+        {
+            if (docData == null || sideQuestDocPrefab == null)
+            {
+                return null;
+            }
+
+            if (activeSideQuestDocInstance != null)
+            {
+                Destroy(activeSideQuestDocInstance);
+            }
+
+            Transform sp = sideQuestDocSpawnPoint != null ? sideQuestDocSpawnPoint : transform;
+            activeSideQuestDocInstance = Instantiate(sideQuestDocPrefab, sp.position, sp.rotation, sp);
+
+            DocumentInteractable docInteractable = activeSideQuestDocInstance.GetComponentInChildren<DocumentInteractable>();
+            if (docInteractable != null)
+            {
+                docInteractable.SetDocumentData(docData);
+            }
+
+            return activeSideQuestDocInstance;
         }
     }
 }

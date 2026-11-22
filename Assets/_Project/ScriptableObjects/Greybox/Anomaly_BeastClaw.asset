@@ -13,6 +13,6 @@ MonoBehaviour:
   m_Name: Anomaly_BeastClaw
   m_EditorClassIdentifier: Assembly-CSharp::NightStand.Data.AnomalyDataSO
   anomalyName: Beast Claw Car
-  appearWave: 1
+  appearWave: 3
   vehicleClue: Deep monster claw marks across the side of the car!
   abnormalDialogues: []

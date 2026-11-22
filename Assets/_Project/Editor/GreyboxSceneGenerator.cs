@@ -58,13 +58,13 @@ namespace NightStand.Editor
 
             // 1. Environment & Road
             Transform envRoot = new GameObject("--- ENVIRONMENT ---").transform;
-            CreateEnvironment(envRoot, out Transform spawnPoint, out Transform gateStopPoint, out Transform exitPoint, out Transform returnPoint);
+            CreateEnvironment(envRoot, out Transform spawnPoint, out Transform queueWaitPoint, out Transform gateStopPoint, out Transform exitPoint, out Transform returnPoint);
 
             // 2. Data Assets (ScriptableObjects)
             CreateSampleDataAssets(
                 out DocumentDataSO residentListDoc,
                 out QuestDataSO mainQuest,
-                out QuestDataSO sideQuest,
+                out List<QuestDataSO> sideQuests,
                 out List<VehicleDataSO> sampleVehicles,
                 out ItemDataSO flashlightItemData,
                 out ItemDataSO keyItemData,
@@ -75,6 +75,7 @@ namespace NightStand.Editor
             GameObject vehiclePrefab = CreateGreyboxVehiclePrefab();
             GameObject docPrefab = CreateDocumentPrefab("GreyboxDocument", residentListDoc, false);
             GameObject passPrefab = CreateDocumentPrefab("GreyboxVehiclePass", null, true);
+            GameObject sideQuestDocPrefab = CreateDocumentPrefab("GreyboxSideQuestDoc", null, false);
             GameObject eliminatorPickupPrefab = CreateEliminatorPickupPrefab();
 
             // 4. Managers
@@ -83,6 +84,7 @@ namespace NightStand.Editor
                 managersRoot,
                 vehiclePrefab,
                 spawnPoint,
+                queueWaitPoint,
                 gateStopPoint,
                 sampleVehicles,
                 out GameManager gameManager,
@@ -94,28 +96,32 @@ namespace NightStand.Editor
                 out ResidentDatabase residentDatabase
             );
 
-            // 5. Security Booth, Desk, Locker, Gate & Buttons
+            // 5. Security Booth, Desk, Terminal Box, Trash Bin, Locker, Gate & Buttons
             Transform boothRoot = new GameObject("--- SECURITY BOOTH & GATE ---").transform;
             CreateSecurityBoothAndGate(
                 boothRoot,
                 vehicleSpawner,
+                timeWaveManager,
+                aiPartnerManager,
                 exitPoint,
                 returnPoint,
                 residentListDoc,
                 docPrefab,
                 passPrefab,
+                sideQuestDocPrefab,
                 eliminatorPickupPrefab,
-                sideQuest,
+                sideQuests[0],
                 out DeskItemSpawner deskSpawner
             );
 
-            // 6. Player & Right-Hand Equipment
+            // 6. Player & Right-Hand Equipment & Dual Inspector (G / F)
             CreatePlayer(
                 flashlightItemData,
                 keyItemData,
                 eliminatorItemData,
                 out FirstPersonController playerController,
-                out EquipmentManager equipmentManager
+                out EquipmentManager equipmentManager,
+                out ItemInspectorController itemInspector
             );
 
             // 7. Wire Remaining Manager References
@@ -124,16 +130,18 @@ namespace NightStand.Editor
                 aiPartnerManager,
                 deskSpawner,
                 equipmentManager,
+                vehicleSpawner,
                 residentDatabase,
                 residentListDoc,
                 mainQuest,
-                sideQuest
+                sideQuests
             );
 
             // 8. UI Canvas (HUD, DocumentViewer, DialogueUI, AdminPanel, ScreenFader, EndingUI)
             CreateUICanvas(
                 playerController,
                 equipmentManager,
+                itemInspector,
                 timeWaveManager,
                 aiPartnerManager,
                 gameManager,
@@ -238,7 +246,7 @@ namespace NightStand.Editor
             return mat;
         }
 
-        private static void ConfigureNightLighting()
+        private static Light ConfigureNightLighting()
         {
             RenderSettings.ambientMode = AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(0.06f, 0.07f, 0.11f);
@@ -247,17 +255,39 @@ namespace NightStand.Editor
             RenderSettings.fogColor = new Color(0.02f, 0.03f, 0.05f);
             RenderSettings.fogDensity = 0.022f;
 
+            Shader procShader = Shader.Find("Skybox/Procedural");
+            if (procShader != null)
+            {
+                string skyPath = $"{MaterialsFolder}/M_NightProceduralSkybox.mat";
+                Material skyMat = AssetDatabase.LoadAssetAtPath<Material>(skyPath);
+                if (skyMat == null)
+                {
+                    skyMat = new Material(procShader);
+                    AssetDatabase.CreateAsset(skyMat, skyPath);
+                }
+                skyMat.SetColor("_SkyTint", new Color(0.32f, 0.18f, 0.24f));
+                skyMat.SetColor("_GroundColor", new Color(0.02f, 0.02f, 0.03f));
+                skyMat.SetFloat("_Exposure", 0.55f);
+                skyMat.SetFloat("_AtmosphereThickness", 1.15f);
+                skyMat.SetFloat("_SunSize", 0.02f);
+                EditorUtility.SetDirty(skyMat);
+                RenderSettings.skybox = skyMat;
+            }
+
             GameObject moonObj = new GameObject("Moonlight_Directional");
             Light moon = moonObj.AddComponent<Light>();
             moon.type = LightType.Directional;
             moon.color = new Color(0.55f, 0.65f, 0.9f);
-            moon.intensity = 0.25f;
-            moonObj.transform.rotation = Quaternion.Euler(45f, -35f, 0f);
+            moon.intensity = 0.35f;
+            moonObj.transform.rotation = Quaternion.Euler(25f, -35f, 0f);
+            RenderSettings.sun = moon;
+            return moon;
         }
 
         private static void CreateEnvironment(
             Transform parent,
             out Transform spawnPoint,
+            out Transform queueWaitPoint,
             out Transform gateStopPoint,
             out Transform exitPoint,
             out Transform returnPoint)
@@ -289,6 +319,7 @@ namespace NightStand.Editor
 
             // Waypoint Transforms for VehicleSpawner & GateController
             spawnPoint = CreateMarkerTransform("Vehicle_SpawnPoint", parent, new Vector3(0f, 0f, -26f));
+            queueWaitPoint = CreateMarkerTransform("Vehicle_QueueWaitPoint", parent, new Vector3(0f, 0f, -8.5f));
             gateStopPoint = CreateMarkerTransform("Vehicle_GateStopPoint", parent, new Vector3(0f, 0f, -1.5f));
             exitPoint = CreateMarkerTransform("Vehicle_VillageExitPoint", parent, new Vector3(0f, 0f, 26f));
             returnPoint = CreateMarkerTransform("Vehicle_TurnaroundReturnPoint", parent, new Vector3(7.5f, 0f, -18f));
@@ -312,7 +343,7 @@ namespace NightStand.Editor
         private static void CreateSampleDataAssets(
             out DocumentDataSO residentListDoc,
             out QuestDataSO mainQuest,
-            out QuestDataSO sideQuest,
+            out List<QuestDataSO> sideQuests,
             out List<VehicleDataSO> sampleVehicles,
             out ItemDataSO flashlightData,
             out ItemDataSO keyData,
@@ -324,6 +355,7 @@ namespace NightStand.Editor
             docSO.FindProperty("documentTitle").stringValue = "Resident List";
             docSO.FindProperty("documentType").enumValueIndex = (int)DocumentType.ResidentList;
             docSO.FindProperty("bodyText").stringValue = "Verify driver name, house number, and license plate before opening the gate:";
+            docSO.FindProperty("hiddenBackClueText").stringValue = "[OFFICIAL BOOTH REGISTRY]\nVERIFIED VILLAGE MANAGEMENT STAMP\nTip: Cross-check vehicle color & plate.";
             SerializedProperty recordsProp = docSO.FindProperty("residentRecords");
             recordsProp.ClearArray();
             AddResidentRecord(recordsProp, 0, "Somchai Jaidee", "101/4", "AB-1234", "White Sedan");
@@ -572,30 +604,172 @@ namespace NightStand.Editor
                 isVehicleAnomaly: true, anomalyCategory: AnomalyCategory.Hybrid_Anomaly, vehicleAnomalyData: cultAnomaly
             ));
 
-            // Sample Quests
+            // Sample Quests (Main Quest + 6 Side Quests with State Suspect Vehicles & Fake Intel)
             mainQuest = CreateOrLoadSO<QuestDataSO>("Quest_Main_SurviveShift.asset");
             SerializedObject mqSO = new SerializedObject(mainQuest);
             mqSO.FindProperty("questId").stringValue = "main_shift";
             mqSO.FindProperty("questTitle").stringValue = "Survive the Night Shift (18:00 - 06:00)";
             mqSO.FindProperty("category").enumValueIndex = (int)QuestCategory.MainQuest;
-            mqSO.FindProperty("description").stringValue = "Inspect every vehicle and do not let any Anomaly enter the village.";
-            mqSO.FindProperty("partnerIntroMessage").stringValue = "Shift started. Check documents and plates carefully. I am on standby on the radio.";
-            mqSO.FindProperty("partnerCompleteMessage").stringValue = "06:00 AM! Shift complete. Great job!";
+            mqSO.FindProperty("description").stringValue = "Clock in at 17:30, inspect every vehicle, and do not let any Anomaly enter.";
+            mqSO.FindProperty("partnerIntroMessage").stringValue = "Clock in at the Terminal Box first. Check documents, press [F] to inspect 360° back stamps, and watch for State Dispatches.";
+            mqSO.FindProperty("partnerCompleteMessage").stringValue = "06:00 AM! Shift complete. Outstanding work!";
             mqSO.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(mainQuest);
 
-            sideQuest = CreateOrLoadSO<QuestDataSO>("Quest_Side_UnlockLocker.asset");
-            SerializedObject sqSO = new SerializedObject(sideQuest);
-            sqSO.FindProperty("questId").stringValue = "sq_locker";
-            sqSO.FindProperty("questTitle").stringValue = "Unlock Booth Locker with Key (Slot 2)";
-            sqSO.FindProperty("category").enumValueIndex = (int)QuestCategory.SideQuest;
-            sqSO.FindProperty("triggerWave").enumValueIndex = (int)GameWave.Wave1;
-            sqSO.FindProperty("description").stringValue = "Press 2 to equip Key and Left-Click the locked cabinet inside the booth.";
-            sqSO.FindProperty("partnerIntroMessage").stringValue = "Try using your Key (Slot 2) on the booth locker. I left backup gear inside.";
-            sqSO.FindProperty("partnerCompleteMessage").stringValue = "Nice! I sent an extra Anomaly Eliminator to your desk.";
-            sqSO.FindProperty("rewardDeskSpawnIndex").intValue = 2;
-            sqSO.ApplyModifiedPropertiesWithoutUndo();
-            EditorUtility.SetDirty(sideQuest);
+            sideQuests = new List<QuestDataSO>();
+
+            // SQ1: Locker Key + Memo
+            DocumentDataSO sq1Doc = CreateSideQuestDoc("Doc_SQ1_LockerMemo.asset", "Booth Equipment Memo",
+                "URGENT MEMO:\nUse your Key (Slot 2) to unlock the metal cabinet inside the booth.\nBackup Eliminator battery is stored inside.",
+                "[BACK STAMP]\nINTERNAL SECURITY SEAL - VALID", isFake: false, "sq_locker");
+            sideQuests.Add(CreateSideQuestSO("Quest_Side_UnlockLocker.asset", "sq_locker",
+                "SQ1: Unlock Booth Locker with Key (Slot 2)", GameWave.Wave1,
+                "Press 2 to equip Key and Left-Click the locked cabinet inside the booth.",
+                " Check the Terminal Box! I sent a memo about unlocking the booth locker.",
+                "Nice! I sent an extra Anomaly Eliminator to your desk.",
+                sq1Doc, null, isFake: false, rewardSpawnIdx: 2));
+
+            // SQ2: State Urgent Suspect Outsider (Non-resident fugitive -> Must DENY)
+            VehicleDataSO sq2Suspect = CreateVehicleCase(
+                "SQ2_GovFugitive", NPCStatus.Normal_Invalid, null, "STATE WATCHLIST: Unregistered outsider fleeing police.",
+                "Victor K. (Outsider)", "NONE",
+                "Hey guard, let me hide in your village for a few hours.",
+                "I don't live here! Just let me through, I'll pay you!",
+                "Running from a traffic checkpoint down the road.",
+                new[] { "Fine, I have no resident pass! Just turn me back, don't shoot!" },
+                "GV-9001", "GV-9001", "Van", "Crimson", new Color(0.6f, 0.12f, 0.18f)
+            );
+            sampleVehicles.Add(sq2Suspect);
+            DocumentDataSO sq2Doc = CreateSideQuestDoc("Doc_SQ2_StateFugitive.asset", "State Dispatch #9001 (Suspect Outsider)",
+                "URGENT GOVERNMENT WATCHLIST:\nVehicle: Crimson Van | Plate: GV-9001\nSuspect: Victor K. (Non-Resident Fugitive - Human)\nINSTRUCTION: DO NOT ELIMINATE. DENY ENTRY (Red Button) immediately!",
+                "[BACK STAMP]\nOFFICIAL STATE POLICE SEAL #9001\nAUTHENTIC DISPATCH", isFake: false, "sq_fugitive");
+            sideQuests.Add(CreateSideQuestSO("Quest_Side_StateFugitive.asset", "sq_fugitive",
+                "SQ2: Intercept Suspect Outsider (GV-9001 - DENY)", GameWave.Wave1,
+                "Read State Dispatch #9001 on desk. When Crimson Van (GV-9001) arrives, DENY entry (do not shoot).",
+                "Urgent Government Dispatch waiting at the Terminal Box! A fugitive outsider is heading your way.",
+                "Suspect GV-9001 turned back! State Police intercepted him outside.",
+                sq2Doc, sq2Suspect, isFake: false));
+
+            // SQ3: FAKE Intel Document (Must Throw in Trash Bin!)
+            DocumentDataSO sq3FakeDoc = CreateSideQuestDoc("Doc_SQ3_FakeOrder.asset", "Urgent Blacklist Notice (Suspicious)",
+                "DIRECTIVE:\nImmediately arrest or shoot Resident 'Somchai Jaidee (AB-1234)' on sight!\n(Hold this paper and press [F] to rotate 360° and inspect the back stamp!)",
+                "[BACK STAMP - WARNING]\nFORGERY / FAKE INTEL DETECTED!\nSENDER: UNKNOWN_SPOOF_NODE\nACTION: THROW THIS PAPER INTO THE TRASH BIN!", isFake: true, "sq_fake_blacklist");
+            sideQuests.Add(CreateSideQuestSO("Quest_Side_FakeBlacklist.asset", "sq_fake_blacklist",
+                "SQ3: Verify Suspicious Directive (Press [F] 360° & Trash if Fake)", GameWave.Wave1,
+                "Pick up the suspicious directive from the desk, press [F] to check the back stamp, and throw it in the Trash Bin if fake.",
+                "Weird transmission at the Terminal Box... Pick up the printout and press [F] to inspect its back stamp!",
+                "Good catch! That directive was a forgery trying to trick you into shooting an innocent resident.",
+                sq3FakeDoc, null, isFake: true));
+
+            // SQ4: State Bio-Hazard Anomaly Vehicle (Wave 2 -> Must ELIMINATE)
+            AnomalyDataSO sq4Anom = CreateAnomalySO("Anomaly_SQ4_BioHazard.asset", "Bio-Hazard Slime Vehicle", GameWave.Wave2, "Government Bio-Containment Target: Leaking toxic dark slime!");
+            VehicleDataSO sq4Suspect = CreateVehicleCase(
+                "SQ4_BioHazard", NPCStatus.Anomaly, sq4Anom, "",
+                "Infected Driver", "108/1",
+                "*Coughing black fluid* ...Open... the barrier...",
+                "I live at... 108/1... let me inside...",
+                "Coming back from... the quarantine zone...",
+                new[] { "*Gurgling screech* WE NEED HOSTS!", "OPEN IT!!" },
+                "BZ-4404", "BZ-4404", "Sedan", "Toxic Yellow", new Color(0.65f, 0.75f, 0.12f),
+                isVehicleAnomaly: true, anomalyCategory: AnomalyCategory.Hybrid_Anomaly, vehicleAnomalyData: sq4Anom
+            );
+            sampleVehicles.Add(sq4Suspect);
+            DocumentDataSO sq4Doc = CreateSideQuestDoc("Doc_SQ4_BioHazard.asset", "State Bio-Containment Alert #4404",
+                "URGENT BIO-HAZARD ALERT:\nTarget: Toxic Yellow Sedan | Plate: BZ-4404\nClassification: Class-A Bio-Anomaly\nINSTRUCTION: Use ELIMINATOR (Slot 3) immediately upon arrival!",
+                "[BACK STAMP]\nSTATE BIO-CONTAINMENT BUREAU\nVERIFIED AUTHENTIC SEAL #4404", isFake: false, "sq_biohazard");
+            sideQuests.Add(CreateSideQuestSO("Quest_Side_BioHazard.asset", "sq_biohazard",
+                "SQ4: Eliminate Bio-Hazard Vehicle (BZ-4404)", GameWave.Wave2,
+                "Read Bio-Containment Alert #4404. Eliminate Toxic Yellow Sedan (BZ-4404) with Eliminator (Slot 3).",
+                "Wave 2 Priority Alert at the Terminal Box! State Bio-Containment sent an urgent target.",
+                "Bio-Hazard BZ-4404 neutralized! Containment team confirms clean elimination.",
+                sq4Doc, sq4Suspect, isFake: false));
+
+            // SQ5: FAKE Open-Gate Prank Transmission (Wave 2 -> Throw in Trash Bin!)
+            DocumentDataSO sq5FakeDoc = CreateSideQuestDoc("Doc_SQ5_FakeGateOrder.asset", "Emergency Gate Override Memo",
+                "SYSTEM OVERRIDE:\nKeep the barrier gate OPEN for all vehicles tonight without checking passes.\n(Press [F] while holding to inspect the back of this paper 360°!)",
+                "[BACK STAMP - CORRUPTED]\nANOMALY RADIO INTERFERENCE - FAKE DOCUMENT!\nDISCARD IN TRASH BIN IMMEDIATELY!", isFake: true, "sq_fake_override");
+            sideQuests.Add(CreateSideQuestSO("Quest_Side_FakeOverride.asset", "sq_fake_override",
+                "SQ5: Inspect Gate Override Memo ([F] 360° & Discard if Fake)", GameWave.Wave2,
+                "Hold the Gate Override Memo, press [F] to rotate 360° and verify authenticity. Throw in Trash Bin if fake.",
+                "Another strange printout at the Terminal Box. Check its back stamp with [F] before trusting it!",
+                "Smart move trashing that fake override! Anomalies are trying to jam our terminal.",
+                sq5FakeDoc, null, isFake: true));
+
+            // SQ6: Wave 3 High-Command Cult Convoy Alert (Must ELIMINATE)
+            AnomalyDataSO sq6Anom = CreateAnomalySO("Anomaly_SQ6_CultLeader.asset", "Possessed Red Headlights", GameWave.Wave3, "High-Threat Cult Leader Vehicle with blood-red headlights!");
+            VehicleDataSO sq6Suspect = CreateVehicleCase(
+                "SQ6_CultLeader", NPCStatus.Anomaly, sq6Anom, "",
+                "Cult Harbinger", "NONE",
+                "The night belongs to us. Step aside, guard.",
+                "We have no need for names or house numbers.",
+                "We are here to claim the village.",
+                new[] { "Your weapon cannot save you.", "THE GATE WILL FALL!" },
+                "CL-0666", "CL-0666", "SUV", "Obsidian Black", new Color(0.05f, 0.02f, 0.05f),
+                isVehicleAnomaly: true, anomalyCategory: AnomalyCategory.Hybrid_Anomaly, vehicleAnomalyData: sq6Anom
+            );
+            sampleVehicles.Add(sq6Suspect);
+            DocumentDataSO sq6Doc = CreateSideQuestDoc("Doc_SQ6_CultAlert.asset", "High-Command Red Alert #0666",
+                "FINAL WAVE LOCKDOWN DISPATCH:\nTarget: Obsidian Black SUV | Plate: CL-0666\nVisual Clue: Glowing Blood-Red Headlights\nINSTRUCTION: Extreme Anomaly Threat. ELIMINATE on sight!",
+                "[BACK STAMP]\nHIGH COMMAND CLASSIFIED SEAL #0666\nAUTHENTIC PRIORITY-1", isFake: false, "sq_cult_leader");
+            sideQuests.Add(CreateSideQuestSO("Quest_Side_CultLeader.asset", "sq_cult_leader",
+                "SQ6: Eliminate Cult Harbinger SUV (CL-0666)", GameWave.Wave3,
+                "Read High-Command Alert #0666. Eliminate Obsidian SUV (CL-0666) with red headlights.",
+                "FINAL WAVE RED ALERT at the Terminal Box! High Command tracked a Cult Harbinger heading to your gate!",
+                "Cult Harbinger CL-0666 eliminated! The village is safe.",
+                sq6Doc, sq6Suspect, isFake: false));
+        }
+
+        private static DocumentDataSO CreateSideQuestDoc(
+            string fileName,
+            string title,
+            string body,
+            string backClue,
+            bool isFake,
+            string questId)
+        {
+            DocumentDataSO doc = CreateOrLoadSO<DocumentDataSO>(fileName);
+            SerializedObject so = new SerializedObject(doc);
+            so.FindProperty("documentTitle").stringValue = title;
+            so.FindProperty("documentType").enumValueIndex = (int)DocumentType.Memo;
+            so.FindProperty("bodyText").stringValue = body;
+            so.FindProperty("hiddenBackClueText").stringValue = backClue;
+            so.FindProperty("isSideQuestDocument").boolValue = true;
+            so.FindProperty("isFakeDocument").boolValue = isFake;
+            so.FindProperty("linkedQuestId").stringValue = questId;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(doc);
+            return doc;
+        }
+
+        private static QuestDataSO CreateSideQuestSO(
+            string fileName,
+            string id,
+            string title,
+            GameWave wave,
+            string desc,
+            string introMsg,
+            string completeMsg,
+            DocumentDataSO intelDoc,
+            VehicleDataSO suspectVehicle,
+            bool isFake,
+            int rewardSpawnIdx = -1)
+        {
+            QuestDataSO q = CreateOrLoadSO<QuestDataSO>(fileName);
+            SerializedObject so = new SerializedObject(q);
+            so.FindProperty("questId").stringValue = id;
+            so.FindProperty("questTitle").stringValue = title;
+            so.FindProperty("category").enumValueIndex = (int)QuestCategory.SideQuest;
+            so.FindProperty("triggerWave").intValue = (int)wave;
+            so.FindProperty("description").stringValue = desc;
+            so.FindProperty("partnerIntroMessage").stringValue = introMsg;
+            so.FindProperty("partnerCompleteMessage").stringValue = completeMsg;
+            so.FindProperty("rewardDeskSpawnIndex").intValue = rewardSpawnIdx;
+            so.FindProperty("questIntelDocument").objectReferenceValue = intelDoc;
+            so.FindProperty("suspectVehicleData").objectReferenceValue = suspectVehicle;
+            so.FindProperty("isFakeIntelQuest").boolValue = isFake;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(q);
+            return q;
         }
 
         private static AnomalyDataSO CreateAnomalySO(string fileName, string anomalyName, GameWave wave, string clue)
@@ -603,7 +777,7 @@ namespace NightStand.Editor
             AnomalyDataSO asset = CreateOrLoadSO<AnomalyDataSO>(fileName);
             SerializedObject so = new SerializedObject(asset);
             so.FindProperty("anomalyName").stringValue = anomalyName;
-            so.FindProperty("appearWave").enumValueIndex = (int)wave;
+            so.FindProperty("appearWave").intValue = (int)wave;
             so.FindProperty("vehicleClue").stringValue = clue;
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(asset);
@@ -870,7 +1044,7 @@ namespace NightStand.Editor
             SerializedObject so = new SerializedObject(wp);
             so.FindProperty("waypointType").enumValueIndex = (int)type;
             so.FindProperty("isBasicWaypoint").boolValue = isBasic;
-            so.FindProperty("unlockWave").enumValueIndex = (int)unlockWave;
+            so.FindProperty("unlockWave").intValue = (int)unlockWave;
             so.FindProperty("markerVisual").objectReferenceValue = marker;
             so.ApplyModifiedPropertiesWithoutUndo();
 
@@ -884,10 +1058,35 @@ namespace NightStand.Editor
             docObj.transform.localScale = new Vector3(0.32f, 0.02f, 0.42f);
             docObj.GetComponent<Renderer>().sharedMaterial = matPaper;
 
+            // Front Title Label (3D TMP on top surface)
+            GameObject frontTxtObj = new GameObject("FrontLabel3D");
+            frontTxtObj.transform.SetParent(docObj.transform);
+            frontTxtObj.transform.localPosition = new Vector3(0f, 0.55f, 0f);
+            frontTxtObj.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            frontTxtObj.transform.localScale = new Vector3(0.25f, 0.25f, 1f);
+            TextMeshPro frontTmp = frontTxtObj.AddComponent<TextMeshPro>();
+            frontTmp.text = isVehiclePass ? "ENTRY PASS" : (docData != null ? docData.DocumentTitle : "INTEL DISPATCH");
+            frontTmp.fontSize = 2.2f;
+            frontTmp.alignment = TextAlignmentOptions.Center;
+            frontTmp.color = Color.black;
+
+            // Back-Side Hidden Stamp / Clue (Visible when rotating 360° with F key!)
+            GameObject backTxtObj = new GameObject("BackHiddenClue3D");
+            backTxtObj.transform.SetParent(docObj.transform);
+            backTxtObj.transform.localPosition = new Vector3(0f, -0.55f, 0f);
+            backTxtObj.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            backTxtObj.transform.localScale = new Vector3(0.22f, 0.22f, 1f);
+            TextMeshPro backTmp = backTxtObj.AddComponent<TextMeshPro>();
+            backTmp.text = docData != null ? docData.HiddenBackClueText : "[BACK STAMP]\nROTATE 360° TO INSPECT";
+            backTmp.fontSize = 1.6f;
+            backTmp.alignment = TextAlignmentOptions.Center;
+            backTmp.color = new Color(0.55f, 0.08f, 0.08f);
+
             DocumentInteractable interactable = docObj.AddComponent<DocumentInteractable>();
             SerializedObject so = new SerializedObject(interactable);
             so.FindProperty("documentData").objectReferenceValue = docData;
             so.FindProperty("showCurrentVehiclePass").boolValue = isVehiclePass;
+            so.FindProperty("backSideClueTextMesh").objectReferenceValue = backTmp;
             so.ApplyModifiedPropertiesWithoutUndo();
 
             string path = $"{PrefabsFolder}/{name}.prefab";
@@ -919,6 +1118,7 @@ namespace NightStand.Editor
             Transform parent,
             GameObject vehiclePrefab,
             Transform spawnPoint,
+            Transform queueWaitPoint,
             Transform gateStopPoint,
             List<VehicleDataSO> sampleVehicles,
             out GameManager gameManager,
@@ -946,6 +1146,7 @@ namespace NightStand.Editor
             SerializedObject vsSO = new SerializedObject(vehicleSpawner);
             vsSO.FindProperty("vehiclePrefab").objectReferenceValue = vehiclePrefab.GetComponent<VehicleController>();
             vsSO.FindProperty("spawnPoint").objectReferenceValue = spawnPoint;
+            vsSO.FindProperty("queueWaitPoint").objectReferenceValue = queueWaitPoint;
             vsSO.FindProperty("gateStopPoint").objectReferenceValue = gateStopPoint;
             vsSO.FindProperty("timeWaveManager").objectReferenceValue = timeWaveManager;
             SerializedProperty poolProp = vsSO.FindProperty("vehiclePool");
@@ -984,18 +1185,30 @@ namespace NightStand.Editor
             GameObject resObj = new GameObject("ResidentDatabase");
             resObj.transform.SetParent(parent);
             residentDatabase = resObj.AddComponent<ResidentDatabase>();
+
+            GameObject skyObj = new GameObject("NightSkyboxController");
+            skyObj.transform.SetParent(parent);
+            NightSkyboxController skyCtrl = skyObj.AddComponent<NightSkyboxController>();
+            SerializedObject skySO = new SerializedObject(skyCtrl);
+            skySO.FindProperty("timeWaveManager").objectReferenceValue = timeWaveManager;
+            skySO.FindProperty("directionalLight").objectReferenceValue = RenderSettings.sun;
+            skySO.FindProperty("proceduralSkyboxMaterial").objectReferenceValue = RenderSettings.skybox;
+            skySO.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static void CreateSecurityBoothAndGate(
             Transform parent,
             VehicleSpawner vehicleSpawner,
+            TimeWaveManager timeWaveManager,
+            AIPartnerManager aiPartnerManager,
             Transform exitPoint,
             Transform returnPoint,
             DocumentDataSO residentListDoc,
             GameObject docPrefab,
             GameObject passPrefab,
+            GameObject sideQuestDocPrefab,
             GameObject eliminatorPickupPrefab,
-            QuestDataSO sideQuest,
+            QuestDataSO lockerSideQuest,
             out DeskItemSpawner deskSpawner)
         {
             // Booth Dimensions: center at (-4.8, 0, 0), size 3.6 x 3 x 4.2
@@ -1028,9 +1241,10 @@ namespace NightStand.Editor
 
             // Desk & Item Spawn Points
             GameObject desk = CreateBox("Booth_Desk", booth, new Vector3(-3.65f, 0.45f, 0f), new Vector3(0.9f, 0.9f, 3.2f), matDesk);
-            Transform spResident = CreateMarkerTransform("Spawn_ResidentList", booth, new Vector3(-3.65f, 0.92f, -0.6f));
-            Transform spPass = CreateMarkerTransform("Spawn_VehiclePass", booth, new Vector3(-3.65f, 0.92f, 0.0f));
-            Transform spReward = CreateMarkerTransform("Spawn_AIReward", booth, new Vector3(-3.65f, 0.92f, 0.6f));
+            Transform spResident = CreateMarkerTransform("Spawn_ResidentList", booth, new Vector3(-3.65f, 0.92f, -0.75f));
+            Transform spPass = CreateMarkerTransform("Spawn_VehiclePass", booth, new Vector3(-3.65f, 0.92f, -0.15f));
+            Transform spSideQuestDoc = CreateMarkerTransform("Spawn_SideQuestIntel", booth, new Vector3(-3.65f, 0.92f, 0.42f));
+            Transform spReward = CreateMarkerTransform("Spawn_AIReward", booth, new Vector3(-3.65f, 0.92f, 0.85f));
 
             deskSpawner = desk.AddComponent<DeskItemSpawner>();
             SerializedObject dsSO = new SerializedObject(deskSpawner);
@@ -1039,19 +1253,80 @@ namespace NightStand.Editor
             AddDeskEntry(entriesProp, 0, "Resident List", spResident, docPrefab, residentListDoc, true);
             AddDeskEntry(entriesProp, 1, "Vehicle Pass", spPass, passPrefab, null, true);
             AddDeskEntry(entriesProp, 2, "AI Eliminator Reward", spReward, eliminatorPickupPrefab, null, false);
+            dsSO.FindProperty("sideQuestDocSpawnPoint").objectReferenceValue = spSideQuestDoc;
+            dsSO.FindProperty("sideQuestDocPrefab").objectReferenceValue = sideQuestDocPrefab;
             dsSO.ApplyModifiedPropertiesWithoutUndo();
 
+            // Trash Bin next to Desk (for discarding Fake Side Quest Intel documents, uses Stack<DocumentDataSO> capacity 1)
+            GameObject trashBin = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            trashBin.name = "Booth_TrashBin";
+            trashBin.transform.SetParent(booth);
+            trashBin.transform.localPosition = new Vector3(-3.75f, 0.35f, -1.78f);
+            trashBin.transform.localScale = new Vector3(0.45f, 0.35f, 0.45f);
+            trashBin.GetComponent<Renderer>().sharedMaterial = matMetal;
+
+            GameObject trashedPaperVis = CreateBox("TrashedPaperVisual", trashBin.transform, new Vector3(0f, 0.85f, 0f), new Vector3(0.55f, 0.15f, 0.55f), matPaper, withCollider: false);
+            trashedPaperVis.transform.localRotation = Quaternion.Euler(12f, 35f, -18f);
+            trashedPaperVis.SetActive(false);
+
+            TrashBinInteractable trashComp = trashBin.AddComponent<TrashBinInteractable>();
+            SerializedObject tbSO = new SerializedObject(trashComp);
+            tbSO.FindProperty("aiPartnerManager").objectReferenceValue = aiPartnerManager;
+            tbSO.FindProperty("deskItemSpawner").objectReferenceValue = deskSpawner;
+            tbSO.FindProperty("trashedPaperVisual").objectReferenceValue = trashedPaperVis;
+            tbSO.ApplyModifiedPropertiesWithoutUndo();
+
+            // Shift Clock-In & Side Quest Terminal Box (with 3D Waypoint Marker & Dummy ID Card Slot)
+            GameObject terminalBox = CreateBox("Shift_TerminalBox", booth, new Vector3(-6.1f, 1.15f, -0.2f), new Vector3(0.45f, 0.7f, 0.65f), matMetal);
+            CreateBox("Terminal_Screen", terminalBox.transform, new Vector3(0.52f, 0.15f, 0f), new Vector3(0.05f, 0.45f, 0.7f), matGlass, withCollider: false);
+            GameObject idCardSlotVisual = CreateBox("Inserted_DummyIDCard", terminalBox.transform, new Vector3(0.56f, -0.2f, 0f), new Vector3(0.28f, 0.03f, 0.22f), matGreen, withCollider: false);
+            idCardSlotVisual.SetActive(false);
+
+            GameObject termWaypoint = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            termWaypoint.name = "Terminal_WaypointMarker";
+            termWaypoint.transform.SetParent(terminalBox.transform);
+            termWaypoint.transform.localPosition = new Vector3(0.4f, 0.85f, 0f);
+            termWaypoint.transform.localScale = new Vector3(0.35f, 0.25f, 0.25f);
+            termWaypoint.GetComponent<Renderer>().sharedMaterial = matWaypoint;
+            Object.DestroyImmediate(termWaypoint.GetComponent<Collider>());
+
+            AudioSource termAudio = terminalBox.AddComponent<AudioSource>();
+            ShiftTerminalBox termComp = terminalBox.AddComponent<ShiftTerminalBox>();
+            SerializedObject tmSO = new SerializedObject(termComp);
+            tmSO.FindProperty("insertedIdCardVisual").objectReferenceValue = idCardSlotVisual;
+            tmSO.FindProperty("waypointMarker").objectReferenceValue = termWaypoint;
+            tmSO.FindProperty("timeWaveManager").objectReferenceValue = timeWaveManager;
+            tmSO.FindProperty("aiPartnerManager").objectReferenceValue = aiPartnerManager;
+            tmSO.FindProperty("audioSource").objectReferenceValue = termAudio;
+            tmSO.ApplyModifiedPropertiesWithoutUndo();
+
             // AI Partner Radio on Desk
-            GameObject radio = CreateBox("AI_Partner_Radio", booth, new Vector3(-3.55f, 1.0f, 1.15f), new Vector3(0.25f, 0.2f, 0.35f), matMetal);
+            GameObject radio = CreateBox("AI_Partner_Radio", booth, new Vector3(-3.55f, 1.0f, 1.25f), new Vector3(0.25f, 0.2f, 0.35f), matMetal);
             CreatePrimitiveChild("Antenna", PrimitiveType.Cylinder, radio.transform, new Vector3(0f, 0.9f, 0f), new Vector3(0.1f, 0.8f, 0.1f), matBlack);
 
-            // Locker (Lockable with Key -> Completes Side Quest)
+            // Locker (Lockable with Key -> Completes SQ1 Locker Side Quest)
             GameObject locker = CreateBox("Booth_LockedCabinet", booth, new Vector3(-5.9f, 1.0f, 1.4f), new Vector3(0.75f, 1.9f, 0.85f), matMetal);
             LockedTarget lockedTarget = locker.AddComponent<LockedTarget>();
             QuestObjectiveTrigger questTrigger = locker.AddComponent<QuestObjectiveTrigger>();
             SerializedObject qtSO = new SerializedObject(questTrigger);
-            qtSO.FindProperty("targetQuest").objectReferenceValue = sideQuest;
+            qtSO.FindProperty("targetQuest").objectReferenceValue = lockerSideQuest;
             qtSO.ApplyModifiedPropertiesWithoutUndo();
+
+            // 4-Digit Keypad Safe Box (Code: 4829 hidden under Equipment 1-2-3 when inspected with F key)
+            GameObject safeBox = CreateBox("Booth_SafeBox", booth, new Vector3(-5.95f, 0.55f, -1.35f), new Vector3(0.65f, 0.75f, 0.7f), matBlack);
+            GameObject safeDoorPivot = new GameObject("SafeDoorPivot");
+            safeDoorPivot.transform.SetParent(safeBox.transform, false);
+            safeDoorPivot.transform.localPosition = new Vector3(0.51f, 0f, -0.45f);
+            CreateBox("SafeDoorMesh", safeDoorPivot.transform, new Vector3(0f, 0f, 0.45f), new Vector3(0.08f, 0.88f, 0.88f), matMetal, withCollider: false);
+            CreateBox("SafeKeypadVisual", safeDoorPivot.transform, new Vector3(0.06f, 0.1f, 0.6f), new Vector3(0.04f, 0.3f, 0.25f), matGreen, withCollider: false);
+
+            AudioSource safeAudio = safeBox.AddComponent<AudioSource>();
+            SafeBoxInteractable safeComp = safeBox.AddComponent<SafeBoxInteractable>();
+            SerializedObject sbSO = new SerializedObject(safeComp);
+            sbSO.FindProperty("correctPasscode").stringValue = "4829";
+            sbSO.FindProperty("safeDoorPivot").objectReferenceValue = safeDoorPivot.transform;
+            sbSO.FindProperty("audioSource").objectReferenceValue = safeAudio;
+            sbSO.ApplyModifiedPropertiesWithoutUndo();
 
             SerializedObject ltSO = new SerializedObject(lockedTarget);
             UnityEventTools.AddPersistentListener(lockedTarget.GetType()
@@ -1090,6 +1365,7 @@ namespace NightStand.Editor
             gcSO.FindProperty("returnPoint").objectReferenceValue = returnPoint;
             gcSO.FindProperty("barrierArm").objectReferenceValue = armPivot.transform;
             gcSO.FindProperty("openLocalEuler").vector3Value = new Vector3(0f, 0f, 80f);
+            gcSO.FindProperty("barrierTransitionDuration").floatValue = 2.25f;
             gcSO.ApplyModifiedPropertiesWithoutUndo();
 
             // Barrier Control Panel with Allow (Green) & Deny (Red) Buttons
@@ -1132,7 +1408,8 @@ namespace NightStand.Editor
             ItemDataSO keyData,
             ItemDataSO eliminatorData,
             out FirstPersonController fps,
-            out EquipmentManager equipmentManager)
+            out EquipmentManager equipmentManager,
+            out ItemInspectorController itemInspector)
         {
             GameObject player = new GameObject("Player");
             player.transform.position = new Vector3(-4.6f, 1.05f, -0.8f);
@@ -1144,6 +1421,7 @@ namespace NightStand.Editor
 
             fps = player.AddComponent<FirstPersonController>();
             equipmentManager = player.AddComponent<EquipmentManager>();
+            itemInspector = player.AddComponent<ItemInspectorController>();
 
             // Camera
             GameObject camObj = new GameObject("Main Camera");
@@ -1156,6 +1434,29 @@ namespace NightStand.Editor
             cam.nearClipPlane = 0.05f;
             camObj.AddComponent<AudioListener>();
             camObj.AddComponent<CameraShake>();
+
+            // 360° Inspect Center Anchor & Light under Main Camera
+            GameObject inspectAnchor = new GameObject("InspectCenterAnchor");
+            inspectAnchor.transform.SetParent(camObj.transform);
+            inspectAnchor.transform.localPosition = new Vector3(0f, 0f, 0.52f);
+            inspectAnchor.transform.localRotation = Quaternion.identity;
+
+            GameObject inspectLightObj = new GameObject("InspectLight");
+            inspectLightObj.transform.SetParent(camObj.transform);
+            inspectLightObj.transform.localPosition = new Vector3(0f, 0.15f, 0.1f);
+            Light inspLight = inspectLightObj.AddComponent<Light>();
+            inspLight.type = LightType.Point;
+            inspLight.range = 2.5f;
+            inspLight.intensity = 2.2f;
+            inspLight.color = new Color(1f, 0.97f, 0.9f);
+            inspLight.enabled = false;
+
+            SerializedObject inspSO = new SerializedObject(itemInspector);
+            inspSO.FindProperty("playerController").objectReferenceValue = fps;
+            inspSO.FindProperty("equipmentManager").objectReferenceValue = equipmentManager;
+            inspSO.FindProperty("inspectCenterAnchor").objectReferenceValue = inspectAnchor.transform;
+            inspSO.FindProperty("inspectLight").objectReferenceValue = inspLight;
+            inspSO.ApplyModifiedPropertiesWithoutUndo();
 
             // Right Hand Anchor
             GameObject handAnchor = new GameObject("RightHandAnchor");
@@ -1191,6 +1492,7 @@ namespace NightStand.Editor
             flSO.FindProperty("spotLight").objectReferenceValue = spot;
             flSO.FindProperty("audioSource").objectReferenceValue = flashAudio;
             flSO.ApplyModifiedPropertiesWithoutUndo();
+            Attach3DHiddenSafeClue(flashObj.transform, "SafeClue_Flashlight", "CODE [1/3]\n4 8 - -", new Vector3(0f, -1.03f, 0f), Quaternion.Euler(-90f, 0f, 0f), new Color(1f, 0.92f, 0.2f));
 
             // Slot 1: Key
             GameObject keyObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -1206,6 +1508,7 @@ namespace NightStand.Editor
             SerializedObject kSO = new SerializedObject(keyItem);
             kSO.FindProperty("audioSource").objectReferenceValue = keyAudio;
             kSO.ApplyModifiedPropertiesWithoutUndo();
+            Attach3DHiddenSafeClue(keyObj.transform, "SafeClue_Key", "CODE [2/3]\n- - 2 -", new Vector3(0f, -0.55f, 0f), Quaternion.Euler(-90f, 0f, 0f), Color.black);
 
             // Slot 2: Eliminator
             GameObject elimObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -1234,6 +1537,7 @@ namespace NightStand.Editor
             elSO.FindProperty("fireParticle").objectReferenceValue = ps;
             elSO.FindProperty("audioSource").objectReferenceValue = elimAudio;
             elSO.ApplyModifiedPropertiesWithoutUndo();
+            Attach3DHiddenSafeClue(elimObj.transform, "SafeClue_Eliminator", "CODE [3/3]: - - - 9\n(SAFE: 4829)", new Vector3(0f, -0.55f, 0f), Quaternion.Euler(-90f, 0f, 0f), Color.white);
 
             // Wire FirstPersonController & EquipmentManager
             SerializedObject fpsSO = new SerializedObject(fps);
@@ -1250,6 +1554,31 @@ namespace NightStand.Editor
             AddEquipmentSlot(slotsProp, 1, "2: Key", keyItem, true);
             AddEquipmentSlot(slotsProp, 2, "3: Eliminator", elimItem, true);
             eqSO.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void Attach3DHiddenSafeClue(Transform parent, string name, string clueText, Vector3 localPos, Quaternion localRot, Color textColor)
+        {
+            GameObject txtObj = new GameObject(name);
+            txtObj.transform.SetParent(parent, false);
+            txtObj.transform.localPosition = localPos;
+            txtObj.transform.localRotation = localRot;
+
+            // ชดเชย Non-uniform scale ของตัวโมเดลอุปกรณ์เพื่อไม่ให้ตัวอักษรบี้หรือยืด
+            Vector3 ps = parent.localScale;
+            float invX = ps.x > 0.0001f ? 0.01f / ps.x : 0.1f;
+            float invY = ps.z > 0.0001f ? 0.01f / ps.z : 0.1f;
+            float invZ = ps.y > 0.0001f ? 0.01f / ps.y : 0.1f;
+            txtObj.transform.localScale = new Vector3(invX, invY, invZ);
+
+            TextMeshPro tmp = txtObj.AddComponent<TextMeshPro>();
+            tmp.text = clueText;
+            tmp.enableAutoSizing = true;
+            tmp.fontSizeMin = 2f;
+            tmp.fontSizeMax = 12f;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.color = textColor;
+            tmp.rectTransform.sizeDelta = new Vector2(5.5f, 3.5f);
         }
 
         private static void WireEquipmentItemData(EquipmentItemBase item, ItemDataSO data)
@@ -1273,20 +1602,25 @@ namespace NightStand.Editor
             AIPartnerManager aiPartnerManager,
             DeskItemSpawner deskSpawner,
             EquipmentManager equipmentManager,
+            VehicleSpawner vehicleSpawner,
             ResidentDatabase residentDatabase,
             DocumentDataSO residentListDoc,
             QuestDataSO mainQuest,
-            QuestDataSO sideQuest)
+            List<QuestDataSO> sideQuests)
         {
             SerializedObject aiSO = new SerializedObject(aiPartnerManager);
             aiSO.FindProperty("mainQuest").objectReferenceValue = mainQuest;
             SerializedProperty sqList = aiSO.FindProperty("sideQuests");
             sqList.ClearArray();
-            sqList.InsertArrayElementAtIndex(0);
-            sqList.GetArrayElementAtIndex(0).objectReferenceValue = sideQuest;
+            for (int i = 0; i < sideQuests.Count; i++)
+            {
+                sqList.InsertArrayElementAtIndex(i);
+                sqList.GetArrayElementAtIndex(i).objectReferenceValue = sideQuests[i];
+            }
             aiSO.FindProperty("timeWaveManager").objectReferenceValue = timeWaveManager;
             aiSO.FindProperty("deskItemSpawner").objectReferenceValue = deskSpawner;
             aiSO.FindProperty("equipmentManager").objectReferenceValue = equipmentManager;
+            aiSO.FindProperty("vehicleSpawner").objectReferenceValue = vehicleSpawner;
             aiSO.ApplyModifiedPropertiesWithoutUndo();
 
             SerializedObject rdSO = new SerializedObject(residentDatabase);
@@ -1297,6 +1631,7 @@ namespace NightStand.Editor
         private static void CreateUICanvas(
             FirstPersonController playerController,
             EquipmentManager equipmentManager,
+            ItemInspectorController itemInspector,
             TimeWaveManager timeWaveManager,
             AIPartnerManager aiPartnerManager,
             GameManager gameManager,
@@ -1340,18 +1675,26 @@ namespace NightStand.Editor
             clSO.FindProperty("waveText").objectReferenceValue = waveText;
             clSO.ApplyModifiedPropertiesWithoutUndo();
 
-            // 3. Equipment HUD (Bottom Center)
-            TMP_Text equipText = CreateTMP(canvasObj.transform, "ActiveEquipmentText", "Flashlight", new Vector2(0.5f, 0f), new Vector2(0f, 45f), new Vector2(400f, 40f), 24, TextAlignmentOptions.Center);
+            // 3. Equipment HUD & Inspector Hints (Bottom Center)
+            TMP_Text equipText = CreateTMP(canvasObj.transform, "ActiveEquipmentText", "Flashlight", new Vector2(0.5f, 0f), new Vector2(0f, 52f), new Vector2(680f, 40f), 22, TextAlignmentOptions.Center);
+            TMP_Text inspectHint = CreateTMP(canvasObj.transform, "InspectControlsHint", "[G] Flourish Inspect | [F] 360° Clue Inspect | [Q] Put Down Doc", new Vector2(0.5f, 0f), new Vector2(0f, 22f), new Vector2(680f, 28f), 16, TextAlignmentOptions.Center);
             EquipmentSlotUI equipUI = canvasObj.AddComponent<EquipmentSlotUI>();
             SerializedObject eqUiSO = new SerializedObject(equipUI);
             eqUiSO.FindProperty("equipmentManager").objectReferenceValue = equipmentManager;
             eqUiSO.FindProperty("activeItemNameText").objectReferenceValue = equipText;
             eqUiSO.ApplyModifiedPropertiesWithoutUndo();
 
-            // 4. AI Partner Quest HUD (Top Left)
-            TMP_Text mainQText = CreateTMP(canvasObj.transform, "MainQuestText", "Main Quest...", new Vector2(0f, 1f), new Vector2(280f, -45f), new Vector2(520f, 60f), 20, TextAlignmentOptions.TopLeft);
-            TMP_Text sideQText = CreateTMP(canvasObj.transform, "SideQuestText", "Side Quest...", new Vector2(0f, 1f), new Vector2(280f, -110f), new Vector2(520f, 60f), 18, TextAlignmentOptions.TopLeft);
-            GameObject radioBanner = CreatePanel(canvasObj.transform, "RadioBanner", new Vector2(0.5f, 1f), new Vector2(0f, -65f), new Vector2(720f, 70f), new Color(0f, 0f, 0f, 0.75f));
+            if (itemInspector != null)
+            {
+                SerializedObject inspUiSO = new SerializedObject(itemInspector);
+                inspUiSO.FindProperty("inspectHintText").objectReferenceValue = inspectHint;
+                inspUiSO.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            // 4. AI Partner Quest HUD (Top Left - Non-overlapping layout)
+            TMP_Text mainQText = CreateTMP(canvasObj.transform, "MainQuestText", "Main Quest...", new Vector2(0f, 1f), new Vector2(390f, -50f), new Vector2(740f, 75f), 20, TextAlignmentOptions.TopLeft);
+            TMP_Text sideQText = CreateTMP(canvasObj.transform, "SideQuestText", "Side Quest...", new Vector2(0f, 1f), new Vector2(390f, -135f), new Vector2(740f, 85f), 18, TextAlignmentOptions.TopLeft);
+            GameObject radioBanner = CreatePanel(canvasObj.transform, "RadioBanner", new Vector2(0.5f, 1f), new Vector2(120f, -55f), new Vector2(700f, 70f), new Color(0f, 0f, 0f, 0.78f));
             TMP_Text radioText = CreateTMP(radioBanner.transform, "RadioText", "", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(680f, 60f), 20, TextAlignmentOptions.Center);
             AIPartnerUI aiUI = canvasObj.AddComponent<AIPartnerUI>();
             SerializedObject aiUiSO = new SerializedObject(aiUI);
@@ -1400,12 +1743,16 @@ namespace NightStand.Editor
             dlSO.FindProperty("playerController").objectReferenceValue = playerController;
             dlSO.ApplyModifiedPropertiesWithoutUndo();
 
-            // 7. Ending Panel
-            GameObject endPanel = CreatePanel(canvasObj.transform, "EndingPanel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(760f, 480f), new Color(0.05f, 0.05f, 0.07f, 0.96f));
-            TMP_Text endTitle = CreateTMP(endPanel.transform, "EndingTitle", "SHIFT COMPLETE", new Vector2(0.5f, 1f), new Vector2(0f, -55f), new Vector2(700f, 60f), 36, TextAlignmentOptions.Center);
-            TMP_Text endDesc = CreateTMP(endPanel.transform, "EndingDesc", "", new Vector2(0.5f, 0.5f), new Vector2(0f, 60f), new Vector2(680f, 120f), 22, TextAlignmentOptions.Center);
-            TMP_Text endStats = CreateTMP(endPanel.transform, "EndingStats", "", new Vector2(0.5f, 0.5f), new Vector2(0f, -65f), new Vector2(680f, 140f), 20, TextAlignmentOptions.Center);
-            Button restartBtn = CreateButton(endPanel.transform, "RestartBtn", "Restart Shift", new Vector2(0f, -185f), new Vector2(220f, 50f));
+            // 7. Ending Panel (Spacious Card Layout with Divider & Stats Inset Box)
+            GameObject endPanel = CreatePanel(canvasObj.transform, "EndingPanel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(880f, 560f), new Color(0.05f, 0.06f, 0.09f, 0.98f));
+            CreatePanel(endPanel.transform, "TopAccentBar", new Vector2(0.5f, 1f), new Vector2(0f, -4f), new Vector2(880f, 8f), new Color(0.85f, 0.68f, 0.2f, 0.9f));
+            TMP_Text endTitle = CreateTMP(endPanel.transform, "EndingTitle", "SHIFT COMPLETE", new Vector2(0.5f, 1f), new Vector2(0f, -52f), new Vector2(800f, 64f), 32, TextAlignmentOptions.Center);
+            endTitle.fontStyle = FontStyles.Bold;
+            CreatePanel(endPanel.transform, "HeaderDivider", new Vector2(0.5f, 1f), new Vector2(0f, -96f), new Vector2(760f, 2f), new Color(1f, 1f, 1f, 0.15f));
+            TMP_Text endDesc = CreateTMP(endPanel.transform, "EndingDesc", "", new Vector2(0.5f, 0.5f), new Vector2(0f, 95f), new Vector2(760f, 115f), 20, TextAlignmentOptions.Center);
+            CreatePanel(endPanel.transform, "StatsInsetBg", new Vector2(0.5f, 0.5f), new Vector2(0f, -55f), new Vector2(740f, 155f), new Color(0.02f, 0.025f, 0.04f, 0.85f));
+            TMP_Text endStats = CreateTMP(endPanel.transform, "EndingStats", "", new Vector2(0.5f, 0.5f), new Vector2(0f, -55f), new Vector2(720f, 145f), 19, TextAlignmentOptions.Center);
+            Button restartBtn = CreateButton(endPanel.transform, "RestartBtn", "Restart Shift", new Vector2(0f, -210f), new Vector2(240f, 50f));
             SerializedObject emSO = new SerializedObject(endingManager);
             emSO.FindProperty("gameManager").objectReferenceValue = gameManager;
             emSO.FindProperty("playerController").objectReferenceValue = playerController;
@@ -1450,6 +1797,36 @@ namespace NightStand.Editor
             adSO.FindProperty("equipmentManager").objectReferenceValue = equipmentManager;
             adSO.FindProperty("aiPartnerManager").objectReferenceValue = aiPartnerManager;
             adSO.ApplyModifiedPropertiesWithoutUndo();
+
+            // 7c. Safe Keypad UI (4-Digit Code: 4829)
+            GameObject safePanel = CreatePanel(canvasObj.transform, "SafeKeypadPanel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(380f, 500f), new Color(0.08f, 0.1f, 0.13f, 0.96f));
+            CreateTMP(safePanel.transform, "SafeHeader", "BOOTH SAFE KEYPAD", new Vector2(0.5f, 1f), new Vector2(0f, -32f), new Vector2(340f, 36f), 22, TextAlignmentOptions.Center);
+            TMP_Text safeCodeTxt = CreateTMP(safePanel.transform, "SafeCodeDisplay", "_ _ _ _", new Vector2(0.5f, 1f), new Vector2(0f, -78f), new Vector2(300f, 45f), 32, TextAlignmentOptions.Center);
+            TMP_Text safeStatusTxt = CreateTMP(safePanel.transform, "SafeStatusText", "ENTER 4-DIGIT CODE", new Vector2(0.5f, 1f), new Vector2(0f, -120f), new Vector2(340f, 28f), 15, TextAlignmentOptions.Center);
+
+            GameObject safeGridObj = new GameObject("SafeKeypadGrid");
+            safeGridObj.transform.SetParent(safePanel.transform, false);
+            RectTransform safeGridRT = safeGridObj.AddComponent<RectTransform>();
+            safeGridRT.anchorMin = new Vector2(0.5f, 0.5f);
+            safeGridRT.anchorMax = new Vector2(0.5f, 0.5f);
+            safeGridRT.anchoredPosition = new Vector2(0f, -20f);
+            safeGridRT.sizeDelta = new Vector2(280f, 260f);
+            GridLayoutGroup safeGrid = safeGridObj.AddComponent<GridLayoutGroup>();
+            safeGrid.cellSize = new Vector2(82f, 54f);
+            safeGrid.spacing = new Vector2(10f, 10f);
+            safeGrid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+            safeGrid.constraintCount = 3;
+
+            Button safeCloseBtn = CreateButton(safePanel.transform, "Btn_CloseSafe", "Close (ESC)", new Vector2(0f, -210f), new Vector2(160f, 40f));
+            SafeKeypadUI safeUI = canvasObj.AddComponent<SafeKeypadUI>();
+            SerializedObject skSO = new SerializedObject(safeUI);
+            skSO.FindProperty("panelRoot").objectReferenceValue = safePanel;
+            skSO.FindProperty("displayCodeText").objectReferenceValue = safeCodeTxt;
+            skSO.FindProperty("statusMessageText").objectReferenceValue = safeStatusTxt;
+            skSO.FindProperty("keypadGridContainer").objectReferenceValue = safeGridObj.transform;
+            skSO.FindProperty("closeButton").objectReferenceValue = safeCloseBtn;
+            skSO.FindProperty("playerController").objectReferenceValue = playerController;
+            skSO.ApplyModifiedPropertiesWithoutUndo();
 
             // 8. Horror Flash & Screen Fader (Last in Canvas Hierarchy)
             GameObject flashObj = CreateFullScreenOverlay(canvasObj.transform, "HorrorFlashOverlay", new Color(0.65f, 0f, 0f, 1f));

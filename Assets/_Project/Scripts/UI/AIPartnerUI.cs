@@ -80,7 +80,7 @@ namespace NightStand.UI
                 QuestDataSO main = aiPartnerManager.ActiveMainQuest;
                 if (main != null)
                 {
-                    string status = aiPartnerManager.IsMainQuestCompleted ? "[สำเร็จ]" : "[กำลังทำ]";
+                    string status = aiPartnerManager.IsMainQuestCompleted ? "[COMPLETED]" : "[IN PROGRESS]";
                     mainQuestText.text = $"<b>Main Quest {status}:</b> {main.QuestTitle}\n<size=85%>{main.Description}</size>";
                 }
                 else
@@ -92,14 +92,30 @@ namespace NightStand.UI
             if (sideQuestText != null)
             {
                 QuestDataSO side = aiPartnerManager.ActiveSideQuest;
+                QuestDataSO pending = aiPartnerManager.PendingTerminalQuest;
                 if (side != null)
                 {
                     sideQuestText.gameObject.SetActive(true);
-                    sideQuestText.text = $"<b>Side Quest:</b> {side.QuestTitle}\n<size=85%>{side.Description}</size>";
+                    sideQuestText.text = $"<b>Side Quest [ACTIVE]:</b> {side.QuestTitle}\n<size=85%>{side.Description}</size>";
+                }
+                else if (pending != null)
+                {
+                    sideQuestText.gameObject.SetActive(true);
+                    sideQuestText.text = $"<b>Side Quest [WAITING AT TERMINAL]:</b> {pending.QuestTitle}\n<size=85%>Go to the Terminal Box in the booth and press [E] to receive intel.</size>";
                 }
                 else
                 {
-                    sideQuestText.text = "<b>Side Quest:</b> ไม่มีภารกิจเสริมในขณะนี้";
+                    sideQuestText.text = "<b>Side Quest:</b> No active side quest.";
+                }
+
+                // จัดตำแหน่ง SideQuestText ให้อยู่ใต้ MainQuestText อัตโนมัติตามความสูงข้อความจริง เพื่อป้องกันข้อความทับกัน 100%
+                if (mainQuestText != null)
+                {
+                    mainQuestText.ForceMeshUpdate();
+                    RectTransform mainRT = mainQuestText.rectTransform;
+                    RectTransform sideRT = sideQuestText.rectTransform;
+                    float mainHeight = Mathf.Max(55f, mainQuestText.preferredHeight + 16f);
+                    sideRT.anchoredPosition = new Vector2(mainRT.anchoredPosition.x, mainRT.anchoredPosition.y - mainHeight);
                 }
             }
         }

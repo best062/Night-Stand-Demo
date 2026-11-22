@@ -13,6 +13,6 @@ MonoBehaviour:
   m_Name: Anomaly_RedHeadlights
   m_EditorClassIdentifier: Assembly-CSharp::NightStand.Data.AnomalyDataSO
   anomalyName: Possessed Red Headlights
-  appearWave: 3
+  appearWave: 2
   vehicleClue: Vehicle headlights are glowing unnatural blood-red!
   abnormalDialogues: []

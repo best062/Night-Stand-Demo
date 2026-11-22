@@ -13,11 +13,14 @@ MonoBehaviour:
   m_Name: Quest_Side_UnlockLocker
   m_EditorClassIdentifier: Assembly-CSharp::NightStand.Data.QuestDataSO
   questId: sq_locker
-  questTitle: Unlock Booth Locker with Key (Slot 2)
+  questTitle: 'SQ1: Unlock Booth Locker with Key (Slot 2)'
   category: 1
-  triggerWave: 2
+  triggerWave: 1
   description: Press 2 to equip Key and Left-Click the locked cabinet inside the booth.
-  partnerIntroMessage: Try using your Key (Slot 2) on the booth locker. I left backup gear inside.
+  partnerIntroMessage: ' Check the Terminal Box! I sent a memo about unlocking the booth locker.'
   partnerCompleteMessage: Nice! I sent an extra Anomaly Eliminator to your desk.
   rewardDeskSpawnIndex: 2
   rewardEquipmentSlotIndex: -1
+  questIntelDocument: {fileID: 11400000, guid: a2c0b90ed7036214285412c61d0e0e58, type: 2}
+  suspectVehicleData: {fileID: 0}
+  isFakeIntelQuest: 0

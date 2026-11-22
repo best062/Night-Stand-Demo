@@ -56,6 +56,22 @@ namespace NightStand.UI
             {
                 clockText.text = $"{hour:00}:{minute:00}";
             }
+
+            if (waveText != null && timeWaveManager != null)
+            {
+                if (timeWaveManager.IsWaitingForClockIn)
+                {
+                    waveText.text = "18:00 (CLOCK IN AT TERMINAL)";
+                }
+                else if (timeWaveManager.IsPreShift)
+                {
+                    waveText.text = "PRE-SHIFT (CLOCK IN)";
+                }
+                else if (timeWaveManager.IsWaitingForClockOut)
+                {
+                    waveText.text = "06:00 (CLOCK OUT AT TERMINAL)";
+                }
+            }
         }
 
         private void UpdateWaveDisplay(GameWave wave)

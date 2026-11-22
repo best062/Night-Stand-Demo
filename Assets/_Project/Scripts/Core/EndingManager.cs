@@ -101,16 +101,24 @@ namespace NightStand.Core
                 endingPanelRoot.SetActive(true);
             }
 
+            ApplyCleanLayoutPositions();
+
             switch (result)
             {
                 case GameEndResult.Lose_KilledInnocent:
                     ShowInstantArrestEnding();
+                    break;
+                case GameEndResult.Lose_DerelictionOfDuty:
+                    ShowDerelictionArrestEnding();
                     break;
                 case GameEndResult.Lose_Infiltrated:
                     ShowBadEnding();
                     break;
                 case GameEndResult.Win_ShiftComplete:
                     ShowGoodEnding();
+                    break;
+                case GameEndResult.Secret_FiredForLaziness:
+                    ShowSecretFiredEnding();
                     break;
             }
 
@@ -130,8 +138,28 @@ namespace NightStand.Core
             if (endingDescriptionText != null)
             {
                 endingDescriptionText.text =
-                    "คุณใช้อุปกรณ์กำจัดกับประชาชนผู้บริสุทธิ์!\n" +
-                    "หน่วยงานรัฐบาลบุกเข้าควบคุมตัวคุณทันทีในข้อหาสังหารพลเรือน";
+                    "You used the Eliminator on an innocent civilian!\n" +
+                    "State authorities raided the checkpoint and arrested you immediately.";
+            }
+
+            PlayEndingClip(arrestSirenClip);
+        }
+
+        private void ShowDerelictionArrestEnding()
+        {
+            if (instantArrestPanel != null) instantArrestPanel.SetActive(true);
+
+            if (endingTitleText != null)
+            {
+                endingTitleText.text = "GAME OVER: ARRESTED (DERELICTION OF DUTY)";
+                endingTitleText.color = Color.red;
+            }
+
+            if (endingDescriptionText != null)
+            {
+                endingDescriptionText.text =
+                    "You repeatedly discarded classified State Intel documents after an official warning!\n" +
+                    "State Internal Affairs arrested you immediately for Dereliction of Duty.";
             }
 
             PlayEndingClip(arrestSirenClip);
@@ -151,8 +179,8 @@ namespace NightStand.Core
             {
                 int infiltrated = gameManager != null ? gameManager.AnomaliesInfiltratedCount : 0;
                 endingDescriptionText.text =
-                    $"ครบกำหนดกะ 06:00 น. แล้ว... แต่คุณปล่อย Anomaly หลุดเข้าหมู่บ้านจำนวน {infiltrated} ราย!\n" +
-                    "หมู่บ้านถูกแทรกซึมโดยสมบูรณ์ ภารกิจล้มเหลว";
+                    $"Shift ended at 06:00 AM... but you allowed {infiltrated} Anomaly(s) into the village!\n" +
+                    "The village has been infiltrated. Mission Failed.";
             }
 
             PlayEndingClip(badEndingClip);
@@ -172,11 +200,31 @@ namespace NightStand.Core
             {
                 string grade = CalculateGrade(gameManager != null ? gameManager.MistakeCount : 0);
                 endingDescriptionText.text =
-                    "คุณปฏิบัติหน้าที่ครบกะ 06:00 น. โดยไม่มี Anomaly หลุดเข้าหมู่บ้านเลย!\n" +
-                    $"ระดับการประเมินผลงาน (Grade): {grade}";
+                    "You completed the 06:00 AM shift with zero Anomalies infiltrated!\n" +
+                    $"Performance Evaluation Grade: {grade}";
             }
 
             PlayEndingClip(goodEndingClip);
+        }
+
+        private void ShowSecretFiredEnding()
+        {
+            if (badEndingInfiltratedPanel != null) badEndingInfiltratedPanel.SetActive(true);
+
+            if (endingTitleText != null)
+            {
+                endingTitleText.text = "SECRET ENDING: FIRED FOR EXTREME LAZINESS";
+                endingTitleText.color = new Color(1f, 0.82f, 0.15f);
+            }
+
+            if (endingDescriptionText != null)
+            {
+                endingDescriptionText.text =
+                    "You clocked in, sat in the booth all night, and didn't process a single vehicle (0 Cars Checked)!\n" +
+                    "The Village Committee reviewed the CCTV at 06:00 AM and FIRED you on the spot for being way too lazy.";
+            }
+
+            PlayEndingClip(badEndingClip);
         }
 
         private void UpdateStatsSummary(GameEndResult result)
@@ -187,12 +235,60 @@ namespace NightStand.Core
             }
 
             statsSummaryText.text =
-                $"ผลการคัดกรอง:\n" +
-                $"• ปล่อยผ่าน (Allow): {gameManager.VehiclesAllowedCount}\n" +
-                $"• ปฏิเสธ (Deny): {gameManager.VehiclesDeniedCount}\n" +
-                $"• กำจัด (Eliminate): {gameManager.VehiclesEliminatedCount}\n" +
-                $"• ความผิดพลาดเอกสาร (Mistake Count): {gameManager.MistakeCount}\n" +
-                $"• Anomaly ที่หลุดเข้าหมู่บ้าน: {gameManager.AnomaliesInfiltratedCount}";
+                $"<b><color=#A8B8D0>— SHIFT INSPECTION SUMMARY —</color></b>\n" +
+                $"Allowed: <b>{gameManager.VehiclesAllowedCount}</b>   |   Denied: <b>{gameManager.VehiclesDeniedCount}</b>   |   Eliminated: <b>{gameManager.VehiclesEliminatedCount}</b>\n" +
+                $"Document Mistakes: <b><color=#FFD166>{gameManager.MistakeCount}</color></b>\n" +
+                $"Anomalies Infiltrated: <b><color=#FF6B6B>{gameManager.AnomaliesInfiltratedCount}</color></b>";
+        }
+
+        private void ApplyCleanLayoutPositions()
+        {
+            if (endingPanelRoot != null)
+            {
+                RectTransform panelRT = endingPanelRoot.GetComponent<RectTransform>();
+                if (panelRT != null && panelRT.sizeDelta.y < 540f)
+                {
+                    panelRT.sizeDelta = new Vector2(880f, 560f);
+                }
+            }
+
+            if (endingTitleText != null)
+            {
+                endingTitleText.enableAutoSizing = true;
+                endingTitleText.fontSizeMin = 22f;
+                endingTitleText.fontSizeMax = 33f;
+                endingTitleText.fontStyle = FontStyles.Bold;
+                RectTransform rt = endingTitleText.rectTransform;
+                rt.anchoredPosition = new Vector2(0f, -52f);
+                rt.sizeDelta = new Vector2(800f, 64f);
+            }
+
+            if (endingDescriptionText != null)
+            {
+                endingDescriptionText.fontSize = 20f;
+                RectTransform rt = endingDescriptionText.rectTransform;
+                rt.anchoredPosition = new Vector2(0f, 95f);
+                rt.sizeDelta = new Vector2(760f, 115f);
+            }
+
+            if (statsSummaryText != null)
+            {
+                statsSummaryText.fontSize = 19f;
+                statsSummaryText.lineSpacing = 12f;
+                RectTransform rt = statsSummaryText.rectTransform;
+                rt.anchoredPosition = new Vector2(0f, -55f);
+                rt.sizeDelta = new Vector2(720f, 145f);
+            }
+
+            if (restartButton != null)
+            {
+                RectTransform rt = restartButton.GetComponent<RectTransform>();
+                if (rt != null)
+                {
+                    rt.anchoredPosition = new Vector2(0f, -210f);
+                    rt.sizeDelta = new Vector2(240f, 50f);
+                }
+            }
         }
 
         private string CalculateGrade(int mistakes)

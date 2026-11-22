@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f181289b2b9606848af415be4b0fd315, type: 3}
+  m_Name: NPC_SQ2_GovFugitive
+  m_EditorClassIdentifier: Assembly-CSharp::NightStand.Data.NPCDataSO
+  npcName: Victor K. (Outsider)
+  portrait: {fileID: 0}
+  status: 1
+  anomalyData: {fileID: 0}
+  invalidReason: 'STATE WATCHLIST: Unregistered outsider fleeing police.'
+  normalDialogues: []
+  houseNumber: NONE
+  greetingDialogue: Hey guard, let me hide in your village for a few hours.
+  identityResponse: I don't live here! Just let me through, I'll pay you!
+  purposeResponse: Running from a traffic checkpoint down the road.
+  suspiciousResponses:
+  - Fine, I have no resident pass! Just turn me back, don't shoot!
+  suspiciousJumpscareClip: {fileID: 0}

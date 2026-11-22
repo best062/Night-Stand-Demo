@@ -41,3 +41,11 @@ MonoBehaviour:
     houseNumber: 112/7
     licensePlate: PQ-8765
     vehicleInfo: Cream Compact
+  hiddenBackClueText: '[OFFICIAL BOOTH REGISTRY]
+
+    VERIFIED VILLAGE MANAGEMENT STAMP
+
+    Tip: Cross-check vehicle color & plate.'
+  isSideQuestDocument: 0
+  isFakeDocument: 0
+  linkedQuestId: 

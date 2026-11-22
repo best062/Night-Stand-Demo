@@ -32,11 +32,25 @@ namespace NightStand.Data
         [Header("Resident Records (Optional - สำหรับ ResidentList)")]
         [SerializeField] private List<ResidentRecord> residentRecords = new List<ResidentRecord>();
 
+        [Header("360° Inspector & Side Quest Metadata")]
+        [Tooltip("ข้อความลับ/ตราประทับด้านหลังกระดาษ จะเห็นเมื่อกด F หมุนดูด้านหลัง 360 องศา")]
+        [TextArea(2, 3)]
+        [SerializeField] private string hiddenBackClueText = "OFFICIAL GUARD BOOTH DOCUMENT";
+
+        [SerializeField] private bool isSideQuestDocument = false;
+        [Tooltip("หากเป็นเอกสารปลอม (Fake Intel) ผู้เล่นต้องนำไปทิ้งที่ถังขยะ (Trash Bin) หรือไม่หลงเชื่อ")]
+        [SerializeField] private bool isFakeDocument = false;
+        [SerializeField] private string linkedQuestId;
+
         public string DocumentTitle => documentTitle;
         public DocumentType DocumentType => documentType;
         public Sprite DocumentSprite => documentSprite;
         public string BodyText => bodyText;
         public IReadOnlyList<ResidentRecord> ResidentRecords => residentRecords;
+        public string HiddenBackClueText => hiddenBackClueText;
+        public bool IsSideQuestDocument => isSideQuestDocument;
+        public bool IsFakeDocument => isFakeDocument;
+        public string LinkedQuestId => linkedQuestId;
 
         /// <summary>
         /// รวมข้อความสำหรับแสดงผลบน DocumentViewerUI

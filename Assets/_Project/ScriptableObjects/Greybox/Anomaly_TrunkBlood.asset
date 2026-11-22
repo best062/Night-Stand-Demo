@@ -13,6 +13,6 @@ MonoBehaviour:
   m_Name: Anomaly_TrunkBlood
   m_EditorClassIdentifier: Assembly-CSharp::NightStand.Data.AnomalyDataSO
   anomalyName: Trunk Blood Leak
-  appearWave: 3
+  appearWave: 2
   vehicleClue: Blood is leaking from the rear trunk!
   abnormalDialogues: []

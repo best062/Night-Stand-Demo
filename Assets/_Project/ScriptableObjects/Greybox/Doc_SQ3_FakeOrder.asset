@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4249e70d1efb1254fbf93acc23e632f9, type: 3}
+  m_Name: Doc_SQ3_FakeOrder
+  m_EditorClassIdentifier: Assembly-CSharp::NightStand.Data.DocumentDataSO
+  documentTitle: Urgent Blacklist Notice (Suspicious)
+  documentType: 2
+  documentSprite: {fileID: 0}
+  bodyText: "DIRECTIVE:\nImmediately arrest or shoot Resident 'Somchai Jaidee (AB-1234)' on sight!\n(Hold this paper and press [F] to rotate 360\xB0 and inspect the back stamp!)"
+  residentRecords: []
+  hiddenBackClueText: '[BACK STAMP - WARNING]
+
+    FORGERY / FAKE INTEL DETECTED!
+
+    SENDER: UNKNOWN_SPOOF_NODE
+
+    ACTION: THROW THIS PAPER INTO THE TRASH BIN!'
+  isSideQuestDocument: 1
+  isFakeDocument: 1
+  linkedQuestId: sq_fake_blacklist

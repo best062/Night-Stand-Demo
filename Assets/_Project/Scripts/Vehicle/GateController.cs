@@ -1,3 +1,4 @@
+using System.Collections;
 using NightStand.Core;
 using NightStand.Data;
 using UnityEngine;
@@ -5,7 +6,9 @@ using UnityEngine;
 namespace NightStand.Vehicle
 {
     /// <summary>
-    /// ควบคุมไม้กั้นหน้าป้อมยาม ส่งรถผ่านเข้าหมู่บ้านหรือไล่กลับ และอัปเดตสถิติไปยัง GameManager
+    /// ควบคุมไม้กั้นหน้าป้อมยาม (ใช้เวลาขึ้น-ลง 2.25 วินาที):
+    /// 1. เมื่อกด Allow ต้องรอไม้กั้นยกขึ้นจนสุดก่อน (2.25 วินาที) รถจึงจะเริ่มเคลื่อนตัวผ่านไป
+    /// 2. ต้องรอให้รถขับพ้นไม้กั้นไปเต็มคันก่อน (OnClearedBarrierGate) จึงจะเอาไม้กั้นลงได้ และเรียกรถที่จอดรอคิวขยับเข้ามาแทน
     /// </summary>
     public class GateController : MonoBehaviour
     {
@@ -14,13 +17,27 @@ namespace NightStand.Vehicle
         [SerializeField] private Transform exitPoint;
         [SerializeField] private Transform returnPoint;
 
-        [Header("Barrier Arm Visual (Optional)")]
+        [Header("Barrier Arm Visual (2.25s Raise/Lower)")]
         [SerializeField] private Transform barrierArm;
         [SerializeField] private Vector3 closedLocalEuler = Vector3.zero;
         [SerializeField] private Vector3 openLocalEuler = new Vector3(0f, 0f, 80f);
-        [SerializeField] private float barrierRotateSpeed = 180f;
+        [Tooltip("เวลาที่ใช้ในการยกไม้กั้นขึ้นหรือเอาลง (วินาที) ค่ามาตรฐาน = 2.25 วินาที")]
+        [SerializeField, Min(0.2f)] private float barrierTransitionDuration = 2.25f;
 
         private bool isBarrierOpen;
+        private bool isGatePinnedOpen;
+        private bool isOpeningForVehicle;
+        private bool isVehiclePassingUnderBarrier;
+        private Coroutine openSequenceCoroutine;
+
+        public bool IsBarrierFullyOpen
+        {
+            get
+            {
+                if (barrierArm == null) return isBarrierOpen;
+                return Quaternion.Angle(barrierArm.localRotation, Quaternion.Euler(openLocalEuler)) <= 1.0f;
+            }
+        }
 
         private void Awake()
         {
@@ -32,16 +49,29 @@ namespace NightStand.Vehicle
 
         private void Update()
         {
+            if (isGatePinnedOpen && !isOpeningForVehicle && !isVehiclePassingUnderBarrier)
+            {
+                VehicleController arrivedVehicle = GetWaitingVehicle();
+                if (arrivedVehicle != null)
+                {
+                    // หากเปิดไม้กั้นค้างไว้แล้วมีรถมาถึง ให้รอไม้กั้นขึ้นสุดแล้วผ่านไปตาม Gameplay ปกติ
+                    AllowCurrentVehicle(bypassPassCheck: true);
+                }
+            }
+
             if (barrierArm == null)
             {
                 return;
             }
 
+            float totalAngle = Quaternion.Angle(Quaternion.Euler(closedLocalEuler), Quaternion.Euler(openLocalEuler));
+            float rotateSpeed = barrierTransitionDuration > 0f ? totalAngle / barrierTransitionDuration : 35.56f;
+
             Quaternion targetRot = Quaternion.Euler(isBarrierOpen ? openLocalEuler : closedLocalEuler);
             barrierArm.localRotation = Quaternion.RotateTowards(
                 barrierArm.localRotation,
                 targetRot,
-                barrierRotateSpeed * Time.deltaTime
+                rotateSpeed * Time.deltaTime
             );
         }
 
@@ -49,9 +79,20 @@ namespace NightStand.Vehicle
 
         public void AllowCurrentVehicle(bool bypassPassCheck)
         {
+            if (isOpeningForVehicle || isVehiclePassingUnderBarrier)
+            {
+                return;
+            }
+
             VehicleController vehicle = GetWaitingVehicle();
             if (vehicle == null)
             {
+                isGatePinnedOpen = !isGatePinnedOpen;
+                isBarrierOpen = isGatePinnedOpen;
+                string notice = isGatePinnedOpen
+                    ? "[WARNING] Barrier Gate is left OPEN! Watch out—incoming vehicles will pass straight through under normal rules!"
+                    : "Barrier Gate lowering (2.25s) back to normal standby mode.";
+                AIPartnerManager.Instance?.ShowSystemNotice(notice);
                 return;
             }
 
@@ -59,6 +100,34 @@ namespace NightStand.Vehicle
             {
                 return;
             }
+
+            if (openSequenceCoroutine != null)
+            {
+                StopCoroutine(openSequenceCoroutine);
+            }
+
+            openSequenceCoroutine = StartCoroutine(OpenBarrierThenPassVehicleRoutine(vehicle));
+        }
+
+        private IEnumerator OpenBarrierThenPassVehicleRoutine(VehicleController vehicle)
+        {
+            isOpeningForVehicle = true;
+            isBarrierOpen = true;
+
+            // 1. รอให้ไม้กั้นยกขึ้นจนสุดก่อน (2.25 วินาที) รถจึงจะออกตัวได้
+            while (!IsBarrierFullyOpen)
+            {
+                if (vehicle == null || vehicle.CurrentState != VehicleState.WaitingAtGate)
+                {
+                    isOpeningForVehicle = false;
+                    if (!isGatePinnedOpen) isBarrierOpen = false;
+                    yield break;
+                }
+                yield return null;
+            }
+
+            isOpeningForVehicle = false;
+            isVehiclePassingUnderBarrier = true;
 
             if (GameManager.Instance != null)
             {
@@ -70,18 +139,33 @@ namespace NightStand.Vehicle
                 ResidentDatabase.Instance.RegisterVehicleEntry(vehicle.VehicleData.FrontLicensePlate);
             }
 
-            isBarrierOpen = true;
+            // 2. เมื่อรถขับพ้นไม้กั้นไปเต็มคัน (OnClearedBarrierGate) จึงจะเอาไม้กั้นลงได้ และเรียกรถที่รอคิวขยับเข้ามาตรวจ
+            vehicle.OnClearedBarrierGate += HandleVehicleClearedBarrier;
             vehicle.OnVehicleExited += HandleAllowedVehicleExited;
             vehicle.AllowPass(exitPoint);
+            openSequenceCoroutine = null;
         }
 
         public void DenyCurrentVehicle() => DenyCurrentVehicle(bypassPassCheck: false);
 
         public void DenyCurrentVehicle(bool bypassPassCheck)
         {
+            // ห้ามเอาไม้กั้นลงในขณะที่รถกำลังเคลื่อนตัวผ่านใต้ไม้กั้นยังไม่พ้นเต็มคัน
+            if (isVehiclePassingUnderBarrier || isOpeningForVehicle)
+            {
+                AIPartnerManager.Instance?.ShowSystemNotice("Wait for the vehicle to pass completely clear of the barrier before lowering it!");
+                return;
+            }
+
             VehicleController vehicle = GetWaitingVehicle();
             if (vehicle == null)
             {
+                if (isGatePinnedOpen || isBarrierOpen)
+                {
+                    isGatePinnedOpen = false;
+                    isBarrierOpen = false;
+                    AIPartnerManager.Instance?.ShowSystemNotice("Barrier Gate lowering (2.25s).");
+                }
                 return;
             }
 
@@ -95,6 +179,7 @@ namespace NightStand.Vehicle
                 GameManager.Instance.RegisterVehicleDecision(vehicle.VehicleData, PlayerDecision.Deny);
             }
 
+            isGatePinnedOpen = false;
             isBarrierOpen = false;
             vehicle.DenyEntry(returnPoint);
         }
@@ -126,14 +211,38 @@ namespace NightStand.Vehicle
             return vehicle.CurrentState == VehicleState.WaitingAtGate ? vehicle : null;
         }
 
+        private void HandleVehicleClearedBarrier(VehicleController vehicle)
+        {
+            if (vehicle != null)
+            {
+                vehicle.OnClearedBarrierGate -= HandleVehicleClearedBarrier;
+            }
+
+            isVehiclePassingUnderBarrier = false;
+
+            if (!isGatePinnedOpen)
+            {
+                isBarrierOpen = false;
+            }
+
+            // แจ้ง VehicleSpawner ว่าคันหน้าพ้นไม้กั้นเต็มคันแล้ว ให้รถที่จอดรอคิวด้านหลัง (ถ้ามี) ขยับเข้าจุดตรวจได้ทันที
+            vehicleSpawner?.NotifyCurrentVehicleClearedGate(vehicle);
+        }
+
         private void HandleAllowedVehicleExited(VehicleController vehicle)
         {
             if (vehicle != null)
             {
+                vehicle.OnClearedBarrierGate -= HandleVehicleClearedBarrier;
                 vehicle.OnVehicleExited -= HandleAllowedVehicleExited;
             }
 
-            isBarrierOpen = false;
+            isVehiclePassingUnderBarrier = false;
+
+            if (!isGatePinnedOpen)
+            {
+                isBarrierOpen = false;
+            }
         }
     }
 }

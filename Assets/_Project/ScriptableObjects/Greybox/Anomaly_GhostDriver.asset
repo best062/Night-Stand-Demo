@@ -13,6 +13,6 @@ MonoBehaviour:
   m_Name: Anomaly_GhostDriver
   m_EditorClassIdentifier: Assembly-CSharp::NightStand.Data.AnomalyDataSO
   anomalyName: Ghost Driver
-  appearWave: 1
+  appearWave: 3
   vehicleClue: Driver seat is completely empty! Voice comes from the radio.
   abnormalDialogues: []

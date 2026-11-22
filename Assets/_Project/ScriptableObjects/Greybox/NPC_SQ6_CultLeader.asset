@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f181289b2b9606848af415be4b0fd315, type: 3}
+  m_Name: NPC_SQ6_CultLeader
+  m_EditorClassIdentifier: Assembly-CSharp::NightStand.Data.NPCDataSO
+  npcName: Cult Harbinger
+  portrait: {fileID: 0}
+  status: 2
+  anomalyData: {fileID: 11400000, guid: 1516bfbc00f782b4a8e2255bbdea2e0d, type: 2}
+  invalidReason: 
+  normalDialogues: []
+  houseNumber: NONE
+  greetingDialogue: The night belongs to us. Step aside, guard.
+  identityResponse: We have no need for names or house numbers.
+  purposeResponse: We are here to claim the village.
+  suspiciousResponses:
+  - Your weapon cannot save you.
+  - THE GATE WILL FALL!
+  suspiciousJumpscareClip: {fileID: 0}

@@ -95,7 +95,18 @@ namespace NightStand.Core
                 return;
             }
 
-            RegisterDecision(vehicle.EffectiveStatus, decision);
+            NPCStatus effectiveStatus = vehicle.EffectiveStatus;
+
+            // หากลูกบ้านทะเบียนนี้เคยผ่านเข้าหมู่บ้านไปแล้ว ตัวที่มาซ้ำทีหลังถือเป็น Doppelgänger (Anomaly) ทันที
+            if (effectiveStatus != NPCStatus.Anomaly &&
+                ResidentDatabase.Instance != null &&
+                ResidentDatabase.Instance.IsDoppelganger(vehicle.FrontLicensePlate))
+            {
+                effectiveStatus = NPCStatus.Anomaly;
+            }
+
+            RegisterDecision(effectiveStatus, decision);
+            AIPartnerManager.Instance?.NotifyVehicleDecision(vehicle, decision);
         }
 
         /// <summary>
@@ -158,6 +169,14 @@ namespace NightStand.Core
                 return;
             }
 
+            int totalProcessedVehicles = VehiclesAllowedCount + VehiclesDeniedCount + VehiclesEliminatedCount;
+            if (totalProcessedVehicles == 0)
+            {
+                // ฉากจบลับ (Secret Ending): ปล่อยเวลาไหลจนจบกะแล้วตอกบัตรออกโดยไม่ตรวจหรือตัดสินใจรถเลยแม้แต่คันเดียว -> ถูกไล่ออกเพราะขี้เกียจเกิน!
+                EndGame(GameEndResult.Secret_FiredForLaziness);
+                return;
+            }
+
             GameEndResult result = AnomaliesInfiltratedCount > 0
                 ? GameEndResult.Lose_Infiltrated
                 : GameEndResult.Win_ShiftComplete;
@@ -191,6 +210,19 @@ namespace NightStand.Core
             }
 
             EndGame(result);
+        }
+
+        /// <summary>
+        /// ทริกเกอร์ฉากจบถูกจับกุมข้อหาละเลยหน้าที่ (ทิ้งเอกสารสำคัญของรัฐซ้ำครั้งที่ 2)
+        /// </summary>
+        public void TriggerDerelictionOfDutyArrest()
+        {
+            if (IsGameOver)
+            {
+                return;
+            }
+
+            EndGame(GameEndResult.Lose_DerelictionOfDuty);
         }
     }
 }

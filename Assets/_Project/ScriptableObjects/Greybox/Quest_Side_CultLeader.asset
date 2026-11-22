@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 239f30830f0c0ee4f9acab68a467d7fd, type: 3}
+  m_Name: Quest_Side_CultLeader
+  m_EditorClassIdentifier: Assembly-CSharp::NightStand.Data.QuestDataSO
+  questId: sq_cult_leader
+  questTitle: 'SQ6: Eliminate Cult Harbinger SUV (CL-0666)'
+  category: 1
+  triggerWave: 3
+  description: Read High-Command Alert #0666. Eliminate Obsidian SUV (CL-0666) with red headlights.
+  partnerIntroMessage: FINAL WAVE RED ALERT at the Terminal Box! High Command tracked a Cult Harbinger heading to your gate!
+  partnerCompleteMessage: Cult Harbinger CL-0666 eliminated! The village is safe.
+  rewardDeskSpawnIndex: -1
+  rewardEquipmentSlotIndex: -1
+  questIntelDocument: {fileID: 11400000, guid: 20c595b80b5531f47b0d3b241691f818, type: 2}
+  suspectVehicleData: {fileID: 11400000, guid: cf34b08a001b5bf4dba468e406ef2fca, type: 2}
+  isFakeIntelQuest: 0

@@ -9,6 +9,8 @@ namespace NightStand.Vehicle
 {
     public enum VehicleState
     {
+        ApproachingQueue,
+        WaitingInQueue,
         Approaching,
         WaitingAtGate,
         PassingThrough,
@@ -24,6 +26,8 @@ namespace NightStand.Vehicle
         [Header("Movement")]
         [SerializeField] private float moveSpeed = 6f;
         [SerializeField] private float stoppingDistance = 0.1f;
+        [Tooltip("ระยะทางที่รถต้องขับพ้นจากจุดจอดตรวจเพื่อให้ท้ายรถพ้นไม้กั้นเต็มคัน")]
+        [SerializeField] private float clearBarrierDistance = 6.5f;
 
         [Header("Optional Visuals")]
         [SerializeField] private Renderer[] bodyRenderers;
@@ -41,12 +45,14 @@ namespace NightStand.Vehicle
         [SerializeField] private GameObject driverHandoutPassVisual;
 
         public event Action<VehicleController> OnArrivedAtGate;
+        public event Action<VehicleController> OnClearedBarrierGate;
         public event Action<VehicleController> OnVehicleExited;
 
         public VehicleDataSO VehicleData { get; private set; }
         public VehicleState CurrentState { get; private set; } = VehicleState.Approaching;
         public bool HasDriverHandedPass { get; private set; }
         public bool HasReturnedPassToDriver { get; private set; }
+        public bool HasClearedBarrier { get; private set; }
         public bool CanGateProcessDecision => HasDriverHandedPass && HasReturnedPassToDriver;
 
         // [Data Structure: Array (VehicleWaypoint[]) - Fixed-Size Inspection Waypoints]
@@ -55,6 +61,7 @@ namespace NightStand.Vehicle
         private VehicleWaypoint[] waypoints;
         private TimeWaveManager timeWaveManager;
         private Vector3 targetPosition;
+        private Vector3 passStartPosition;
 
         private void Awake()
         {
@@ -80,12 +87,23 @@ namespace NightStand.Vehicle
 
         private void Update()
         {
-            if (CurrentState == VehicleState.WaitingAtGate || CurrentState == VehicleState.Exited)
+            if (CurrentState == VehicleState.WaitingAtGate ||
+                CurrentState == VehicleState.WaitingInQueue ||
+                CurrentState == VehicleState.Exited)
             {
                 return;
             }
 
             transform.position = Vector3.MoveTowards(transform.position, targetPosition, moveSpeed * Time.deltaTime);
+
+            if (CurrentState == VehicleState.PassingThrough && !HasClearedBarrier)
+            {
+                if (Vector3.Distance(passStartPosition, transform.position) >= clearBarrierDistance)
+                {
+                    HasClearedBarrier = true;
+                    OnClearedBarrierGate?.Invoke(this);
+                }
+            }
 
             if (Vector3.Distance(transform.position, targetPosition) <= stoppingDistance)
             {
@@ -94,12 +112,13 @@ namespace NightStand.Vehicle
             }
         }
 
-        public void Initialize(VehicleDataSO data, Transform gateStopPoint, GameWave currentWave)
+        public void Initialize(VehicleDataSO data, Transform gateStopPoint, GameWave currentWave, bool startInWaitingQueue = false)
         {
             VehicleData = data;
-            CurrentState = VehicleState.Approaching;
+            CurrentState = startInWaitingQueue ? VehicleState.ApproachingQueue : VehicleState.Approaching;
             HasDriverHandedPass = false;
             HasReturnedPassToDriver = false;
+            HasClearedBarrier = false;
             targetPosition = gateStopPoint != null ? gateStopPoint.position : transform.position;
 
             if (driverHandoutPassVisual != null)
@@ -107,10 +126,27 @@ namespace NightStand.Vehicle
                 driverHandoutPassVisual.SetActive(false);
             }
 
-            DocumentInteractable.ActiveDeskVehiclePass?.SetPassOnDesk(false);
+            if (!startInWaitingQueue)
+            {
+                DocumentInteractable.ActiveDeskVehiclePass?.SetPassOnDesk(false);
+            }
 
             ApplyVisualData(data);
             RefreshWaypoints(currentWave, isVehicleWaiting: false);
+        }
+
+        /// <summary>
+        /// สั่งให้รถที่จอดรอคิวอยู่ด้านหลัง ขยับขึ้นมาเข้าจุดตรวจหน้าป้อมยาม
+        /// </summary>
+        public void AdvanceFromQueueToGate(Transform gateStopPoint)
+        {
+            CurrentState = VehicleState.Approaching;
+            HasDriverHandedPass = false;
+            HasReturnedPassToDriver = false;
+            HasClearedBarrier = false;
+            targetPosition = gateStopPoint != null ? gateStopPoint.position : transform.position;
+            DocumentInteractable.ActiveDeskVehiclePass?.SetPassOnDesk(false);
+            RefreshWaypoints(GetCurrentWave(), isVehicleWaiting: false);
         }
 
         public void AllowPass(Transform exitPoint)
@@ -121,6 +157,8 @@ namespace NightStand.Vehicle
             }
 
             CurrentState = VehicleState.PassingThrough;
+            HasClearedBarrier = false;
+            passStartPosition = transform.position;
             targetPosition = exitPoint != null ? exitPoint.position : transform.position + transform.forward * 20f;
             RefreshWaypoints(GetCurrentWave(), isVehicleWaiting: false);
         }
@@ -189,7 +227,12 @@ namespace NightStand.Vehicle
 
         private void HandleReachedDestination()
         {
-            if (CurrentState == VehicleState.Approaching)
+            if (CurrentState == VehicleState.ApproachingQueue)
+            {
+                CurrentState = VehicleState.WaitingInQueue;
+                RefreshWaypoints(GetCurrentWave(), isVehicleWaiting: false);
+            }
+            else if (CurrentState == VehicleState.Approaching)
             {
                 CurrentState = VehicleState.WaitingAtGate;
                 if (driverHandoutPassVisual != null)
@@ -201,6 +244,11 @@ namespace NightStand.Vehicle
             }
             else if (CurrentState == VehicleState.PassingThrough || CurrentState == VehicleState.TurningBack)
             {
+                if (CurrentState == VehicleState.PassingThrough && !HasClearedBarrier)
+                {
+                    HasClearedBarrier = true;
+                    OnClearedBarrierGate?.Invoke(this);
+                }
                 CurrentState = VehicleState.Exited;
                 OnVehicleExited?.Invoke(this);
                 Destroy(gameObject);

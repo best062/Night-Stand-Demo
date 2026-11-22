@@ -16,8 +16,11 @@ MonoBehaviour:
   questTitle: Survive the Night Shift (18:00 - 06:00)
   category: 0
   triggerWave: 1
-  description: Inspect every vehicle and do not let any Anomaly enter the village.
-  partnerIntroMessage: Shift started. Check documents and plates carefully. I am on standby on the radio.
-  partnerCompleteMessage: 06:00 AM! Shift complete. Great job!
+  description: Clock in at 17:30, inspect every vehicle, and do not let any Anomaly enter.
+  partnerIntroMessage: "Clock in at the Terminal Box first. Check documents, press [F] to inspect 360\xB0 back stamps, and watch for State Dispatches."
+  partnerCompleteMessage: 06:00 AM! Shift complete. Outstanding work!
   rewardDeskSpawnIndex: -1
   rewardEquipmentSlotIndex: -1
+  questIntelDocument: {fileID: 0}
+  suspectVehicleData: {fileID: 0}
+  isFakeIntelQuest: 0

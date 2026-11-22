@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f181289b2b9606848af415be4b0fd315, type: 3}
+  m_Name: NPC_SQ4_BioHazard
+  m_EditorClassIdentifier: Assembly-CSharp::NightStand.Data.NPCDataSO
+  npcName: Infected Driver
+  portrait: {fileID: 0}
+  status: 2
+  anomalyData: {fileID: 11400000, guid: 1db823a263b689d4997b0a7ffb66d120, type: 2}
+  invalidReason: 
+  normalDialogues: []
+  houseNumber: 108/1
+  greetingDialogue: '*Coughing black fluid* ...Open... the barrier...'
+  identityResponse: I live at... 108/1... let me inside...
+  purposeResponse: Coming back from... the quarantine zone...
+  suspiciousResponses:
+  - '*Gurgling screech* WE NEED HOSTS!'
+  - OPEN IT!!
+  suspiciousJumpscareClip: {fileID: 0}

@@ -13,6 +13,6 @@ MonoBehaviour:
   m_Name: Anomaly_Cult
   m_EditorClassIdentifier: Assembly-CSharp::NightStand.Data.AnomalyDataSO
   anomalyName: The Cult / Intruder
-  appearWave: 1
+  appearWave: 3
   vehicleClue: No license plates at all!
   abnormalDialogues: []

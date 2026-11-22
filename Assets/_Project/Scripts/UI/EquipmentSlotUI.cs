@@ -47,7 +47,14 @@ namespace NightStand.UI
         {
             if (activeItemNameText != null)
             {
-                activeItemNameText.text = item != null ? item.DisplayName : "Empty Hand";
+                if (equipmentManager != null && equipmentManager.HeldDocument != null)
+                {
+                    activeItemNameText.text = $"Holding: {equipmentManager.HeldDocument.DocumentTitle} ([Click] Read | [G/F] Inspect | [Q] Put Down)";
+                }
+                else
+                {
+                    activeItemNameText.text = item != null ? item.DisplayName : "Empty Hand";
+                }
             }
 
             if (slotBackgrounds != null)

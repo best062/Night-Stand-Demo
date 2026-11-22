@@ -131,18 +131,22 @@ namespace NightStand.UI
             AddActionButton("Spawn Normal (Valid)", () => vehicleSpawner?.AdminSpawnVehicleOfStatus(NPCStatus.Normal_Valid));
             AddActionButton("Spawn Normal (Invalid)", () => vehicleSpawner?.AdminSpawnVehicleOfStatus(NPCStatus.Normal_Invalid));
             AddActionButton("Spawn Anomaly", () => vehicleSpawner?.AdminSpawnVehicleOfStatus(NPCStatus.Anomaly));
+            AddActionButton("Spawn Waiting Car Behind", () => vehicleSpawner?.SpawnWaitingCarBehind());
             AddActionButton("Force Allow Gate", () => gateController?.AllowCurrentVehicle(bypassPassCheck: true));
             AddActionButton("Force Deny Gate", () => gateController?.DenyCurrentVehicle(bypassPassCheck: true));
 
             // Equipment & Quests
             AddActionButton("Unlock All Gear", UnlockAllEquipment);
+            AddActionButton("Force Side Quest", () => aiPartnerManager?.AdminForceTriggerSideQuest());
             AddActionButton("Complete Side Quest", CompleteCurrentSideQuest);
             AddActionButton("Test Jumpscare", () => JumpscareManager.Instance?.TriggerJumpscare());
 
             // Endings & Reset
-            AddActionButton("End: Arrest (Lose)", () => TriggerEnding(GameEndResult.Lose_KilledInnocent));
+            AddActionButton("End: Arrest (Innocent)", () => TriggerEnding(GameEndResult.Lose_KilledInnocent));
+            AddActionButton("End: Arrest (Neglect)", () => TriggerEnding(GameEndResult.Lose_DerelictionOfDuty));
             AddActionButton("End: Infiltrated (Lose)", () => TriggerEnding(GameEndResult.Lose_Infiltrated));
             AddActionButton("End: Shift Win", () => TriggerEnding(GameEndResult.Win_ShiftComplete));
+            AddActionButton("End: Secret (Fired)", () => TriggerEnding(GameEndResult.Secret_FiredForLaziness));
             AddActionButton("Restart Scene", () =>
             {
                 Time.timeScale = 1f;

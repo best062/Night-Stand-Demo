@@ -13,6 +13,6 @@ MonoBehaviour:
   m_Name: Anomaly_Mimic
   m_EditorClassIdentifier: Assembly-CSharp::NightStand.Data.AnomalyDataSO
   anomalyName: Mimic
-  appearWave: 1
+  appearWave: 3
   vehicleClue: Strange dark slime on the vehicle body.
   abnormalDialogues: []

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using NightStand.Data;
 using NightStand.Equipment;
 using NightStand.Items;
+using NightStand.Vehicle;
 using UnityEngine;
 
 namespace NightStand.Core
@@ -23,10 +24,16 @@ namespace NightStand.Core
         // Time Complexity: TriggerSideQuestForWave / FindQuestById O(n) where n = number of side quests
         [SerializeField] private List<QuestDataSO> sideQuests = new List<QuestDataSO>();
 
+        [Header("Side Quest Spawn Rules (Max 1 Per Wave, Rolled Per In-Game Hour)")]
+        [SerializeField, Range(0f, 100f)] private float wave1HourlyQuestChancePercent = 2.5f;
+        [SerializeField, Range(0f, 100f)] private float wave2HourlyQuestChancePercent = 25f;
+        [SerializeField, Range(0f, 100f)] private float wave3HourlyQuestChancePercent = 100f;
+
         [Header("Dependencies")]
         [SerializeField] private TimeWaveManager timeWaveManager;
         [SerializeField] private DeskItemSpawner deskItemSpawner;
         [SerializeField] private EquipmentManager equipmentManager;
+        [SerializeField] private VehicleSpawner vehicleSpawner;
 
         [Header("Radio Audio (Optional)")]
         [SerializeField] private AudioSource radioAudioSource;
@@ -39,13 +46,20 @@ namespace NightStand.Core
 
         public QuestDataSO ActiveMainQuest { get; private set; }
         public QuestDataSO ActiveSideQuest { get; private set; }
+        public QuestDataSO PendingTerminalQuest { get; private set; }
+        public DocumentDataSO PendingReprintDocument { get; private set; }
+        public bool HasPendingTerminalQuest => PendingTerminalQuest != null;
+        public bool HasPendingReprintWarningAtTerminal => PendingReprintDocument != null;
         public bool IsMainQuestCompleted { get; private set; }
+        public int RealIntelTrashedCount { get; private set; }
 
         // [Data Structure: HashSet<string> - Quest State Tracking]
         // Tracks started and completed Quest IDs to prevent duplicate triggers/rewards.
         // Time Complexity: Contains / Add O(1) average
         private readonly HashSet<string> completedQuestIds = new HashSet<string>();
         private readonly HashSet<string> startedQuestIds = new HashSet<string>();
+        private readonly HashSet<GameWave> wavesWithTriggeredSideQuest = new HashSet<GameWave>();
+        private int lastEvaluatedQuestHour = -1;
 
         private void Awake()
         {
@@ -60,6 +74,7 @@ namespace NightStand.Core
             if (timeWaveManager == null) timeWaveManager = FindFirstObjectByType<TimeWaveManager>();
             if (deskItemSpawner == null) deskItemSpawner = FindFirstObjectByType<DeskItemSpawner>();
             if (equipmentManager == null) equipmentManager = FindFirstObjectByType<EquipmentManager>();
+            if (vehicleSpawner == null) vehicleSpawner = FindFirstObjectByType<VehicleSpawner>();
         }
 
         private void OnEnable()
@@ -68,6 +83,9 @@ namespace NightStand.Core
             {
                 timeWaveManager.OnWaveChanged += HandleWaveChanged;
                 timeWaveManager.OnShiftEnded += HandleShiftEnded;
+                timeWaveManager.OnShiftClockedIn += HandleShiftClockedIn;
+                timeWaveManager.OnClockOutRequired += HandleClockOutRequired;
+                timeWaveManager.OnTimeUpdated += HandleInGameTimeUpdated;
             }
         }
 
@@ -77,6 +95,9 @@ namespace NightStand.Core
             {
                 timeWaveManager.OnWaveChanged -= HandleWaveChanged;
                 timeWaveManager.OnShiftEnded -= HandleShiftEnded;
+                timeWaveManager.OnShiftClockedIn -= HandleShiftClockedIn;
+                timeWaveManager.OnClockOutRequired -= HandleClockOutRequired;
+                timeWaveManager.OnTimeUpdated -= HandleInGameTimeUpdated;
             }
         }
 
@@ -87,8 +108,23 @@ namespace NightStand.Core
                 StartQuest(mainQuest);
             }
 
-            GameWave initialWave = timeWaveManager != null ? timeWaveManager.CurrentWave : GameWave.Wave1;
-            TriggerSideQuestForWave(initialWave);
+            if (timeWaveManager != null && timeWaveManager.IsPreShift)
+            {
+                ShowSystemNotice("Arrived at 17:30 (30 mins before shift). Wait for 18:00 or go to the Terminal Box to clock in with your ID Card.");
+            }
+        }
+
+        private void HandleShiftClockedIn()
+        {
+            lastEvaluatedQuestHour = -1;
+            ShowSystemNotice("18:00 Shift started! Watch the gate and check the Terminal Box whenever a new Side Quest dispatch arrives.");
+            HandleInGameTimeUpdated(18, 0);
+        }
+
+        private void HandleClockOutRequired()
+        {
+            PlayRadioClip(radioMessageClip);
+            ShowSystemNotice("06:00 AM! Shift hours complete. Follow the Waypoint to the Terminal Box and Clock Out with your ID Card!");
         }
 
         public void StartQuest(QuestDataSO quest)
@@ -163,12 +199,6 @@ namespace NightStand.Core
             {
                 OnPartnerMessage?.Invoke(quest.PartnerCompleteMessage);
             }
-
-            // หากยังมี Side Quest อื่นใน Wave ปัจจุบันที่ยังไม่เริ่ม ให้มอบหมายต่อ
-            if (quest.Category == QuestCategory.SideQuest && timeWaveManager != null)
-            {
-                TriggerSideQuestForWave(timeWaveManager.CurrentWave);
-            }
         }
 
         public bool IsQuestCompleted(string questId)
@@ -186,7 +216,49 @@ namespace NightStand.Core
 
         private void HandleWaveChanged(GameWave newWave)
         {
-            TriggerSideQuestForWave(newWave);
+            // เมื่อขึ้น Wave ใหม่ ให้เช็กโอกาสเกิด Side Quest ของชั่วโมงแรกใน Wave นั้นทันที
+            if (timeWaveManager != null)
+            {
+                HandleInGameTimeUpdated(timeWaveManager.CurrentHour, 0);
+            }
+        }
+
+        private void HandleInGameTimeUpdated(int hour, int minute)
+        {
+            if (timeWaveManager == null || !timeWaveManager.HasClockedInForShift ||
+                timeWaveManager.IsPreShift || timeWaveManager.IsWaitingForClockOut || timeWaveManager.HasShiftEnded)
+            {
+                return;
+            }
+
+            if (minute != 0 || hour == lastEvaluatedQuestHour)
+            {
+                return;
+            }
+
+            lastEvaluatedQuestHour = hour;
+            GameWave currentWave = timeWaveManager.CurrentWave;
+
+            // กฎ: Side Quest เกิดได้แค่ 1 อันต่อ Wave เท่านั้น
+            if (wavesWithTriggeredSideQuest.Contains(currentWave) ||
+                ActiveSideQuest != null ||
+                PendingTerminalQuest != null)
+            {
+                return;
+            }
+
+            float hourlyChance = currentWave switch
+            {
+                GameWave.Wave1 => wave1HourlyQuestChancePercent,
+                GameWave.Wave2 => wave2HourlyQuestChancePercent,
+                GameWave.Wave3 => wave3HourlyQuestChancePercent,
+                _ => wave1HourlyQuestChancePercent
+            };
+
+            if (UnityEngine.Random.Range(0f, 100f) < hourlyChance)
+            {
+                TriggerSideQuestForWave(currentWave, forceIgnoreWaveCap: false);
+            }
         }
 
         private void HandleShiftEnded()
@@ -197,24 +269,208 @@ namespace NightStand.Core
             }
         }
 
-        private void TriggerSideQuestForWave(GameWave wave)
+        public void AdminForceTriggerSideQuest()
         {
-            if (ActiveSideQuest != null)
+            GameWave currentWave = timeWaveManager != null ? timeWaveManager.CurrentWave : GameWave.Wave1;
+            TriggerSideQuestForWave(currentWave, forceIgnoreWaveCap: true);
+        }
+
+        private void TriggerSideQuestForWave(GameWave wave, bool forceIgnoreWaveCap = false)
+        {
+            if (!forceIgnoreWaveCap)
             {
-                return;
+                if (ActiveSideQuest != null || PendingTerminalQuest != null || wavesWithTriggeredSideQuest.Contains(wave))
+                {
+                    return;
+                }
+
+                if (timeWaveManager != null && (timeWaveManager.IsPreShift || !timeWaveManager.HasClockedInForShift))
+                {
+                    return;
+                }
             }
 
-            foreach (QuestDataSO quest in sideQuests)
+            List<QuestDataSO> waveCandidates = new List<QuestDataSO>();
+            foreach (QuestDataSO q in sideQuests)
             {
-                if (quest == null || startedQuestIds.Contains(quest.QuestId))
+                if (q == null || startedQuestIds.Contains(q.QuestId))
                 {
                     continue;
                 }
 
-                if ((int)quest.TriggerWave <= (int)wave)
+                if (q.TriggerWave == wave)
                 {
-                    StartQuest(quest);
-                    return;
+                    waveCandidates.Add(q);
+                }
+            }
+
+            // Fallback หากใน Wave นั้นไม่มีเควสต์ตรง Wave เหลืออยู่ (เฉพาะตอนกด Force จาก Admin)
+            if (waveCandidates.Count == 0 && forceIgnoreWaveCap)
+            {
+                foreach (QuestDataSO q in sideQuests)
+                {
+                    if (q != null && !startedQuestIds.Contains(q.QuestId))
+                    {
+                        waveCandidates.Add(q);
+                    }
+                }
+            }
+
+            if (waveCandidates.Count == 0)
+            {
+                return;
+            }
+
+            QuestDataSO chosenQuest = waveCandidates[UnityEngine.Random.Range(0, waveCandidates.Count)];
+            wavesWithTriggeredSideQuest.Add(wave);
+            PendingTerminalQuest = chosenQuest;
+
+            PlayRadioClip(radioMessageClip);
+            OnQuestStarted?.Invoke(chosenQuest);
+            ShowSystemNotice($"[URGENT DISPATCH] New Side Quest waiting at the Terminal Box: '{chosenQuest.QuestTitle}'. Press [E] on the Terminal!");
+        }
+
+        /// <summary>
+        /// เรียกเมื่อผู้เล่นกดที่ตู้ ShiftTerminalBox เพื่อรับ Side Quest และพิมพ์เอกสารคำใบ้วางบนโต๊ะทันที
+        /// </summary>
+        public void AcceptPendingQuestFromTerminal()
+        {
+            if (PendingTerminalQuest == null)
+            {
+                return;
+            }
+
+            QuestDataSO quest = PendingTerminalQuest;
+            PendingTerminalQuest = null;
+            StartQuest(quest);
+
+            if (quest.QuestIntelDocument != null && deskItemSpawner != null)
+            {
+                deskItemSpawner.SpawnSideQuestDocument(quest.QuestIntelDocument);
+            }
+
+            if (quest.SuspectVehicleData != null && vehicleSpawner != null)
+            {
+                vehicleSpawner.EnqueueSuspectVehicle(quest.SuspectVehicleData);
+            }
+        }
+
+        /// <summary>
+        /// เรียกเมื่อผู้เล่นนำเอกสาร Side Quest ไปทิ้งที่ถังขยะ (TrashBinInteractable)
+        /// - หากเป็นเอกสารหลอก (Fake Intel): ผ่าน Side Quest ทันที
+        /// - หากเป็นเอกสารจริงของรัฐ: ครั้งที่ 1 ให้ไปกดรับเอกสารคืนพร้อมคำเตือนจากรัฐที่ตู้ Terminal / ครั้งที่ 2 ถูกจับข้อหาละเลยหน้าที่ทันที!
+        /// </summary>
+        public void HandleSideQuestDocumentTrashed(DocumentDataSO docData)
+        {
+            bool isFake = (docData != null && docData.IsFakeDocument) ||
+                          (ActiveSideQuest != null && ActiveSideQuest.IsFakeIntelQuest);
+
+            if (isFake)
+            {
+                if (ActiveSideQuest != null && ActiveSideQuest.IsFakeIntelQuest)
+                {
+                    CompleteQuest(ActiveSideQuest);
+                }
+                else
+                {
+                    ShowSystemNotice("Discarded forged document into the Trash Bin.");
+                }
+                return;
+            }
+
+            // กรณีทิ้งเอกสารสำคัญของจริงจากรัฐ!
+            RealIntelTrashedCount++;
+            PlayRadioClip(radioMessageClip);
+
+            if (RealIntelTrashedCount == 1)
+            {
+                PendingReprintDocument = docData != null
+                    ? docData
+                    : (ActiveSideQuest != null ? ActiveSideQuest.QuestIntelDocument : null);
+
+                ShowSystemNotice("[STATE WARNING] You discarded classified State Intel! Report to the Terminal Box immediately to retrieve it!");
+            }
+            else
+            {
+                ShowSystemNotice("[STATE ARREST ORDER] You discarded classified State Intel a second time! Arrested for Dereliction of Duty!");
+                GameManager.Instance?.TriggerDerelictionOfDutyArrest();
+            }
+        }
+
+        /// <summary>
+        /// เรียกเมื่อผู้เล่นกดที่ตู้ ShiftTerminalBox หลังเผลอทิ้งเอกสารสำคัญครั้งที่ 1
+        /// เพื่อพิมพ์เอกสารที่ทิ้งไปกลับมาวางบนโต๊ะ พร้อมแสดงคำเตือนจากรัฐ
+        /// </summary>
+        public void AcknowledgeReprintWarningFromTerminal()
+        {
+            if (PendingReprintDocument == null)
+            {
+                return;
+            }
+
+            DocumentDataSO docToReprint = PendingReprintDocument;
+            PendingReprintDocument = null;
+
+            if (deskItemSpawner != null)
+            {
+                deskItemSpawner.SpawnSideQuestDocument(docToReprint);
+            }
+
+            TrashBinInteractable trashBin = FindFirstObjectByType<TrashBinInteractable>();
+            trashBin?.ClearTrashStack();
+
+            const string stateWarning =
+                "[OFFICIAL STATE WARNING]: You have discarded a classified State Intel document! " +
+                "The document has been reprinted to your desk. If you neglect or discard State Intel ONE MORE TIME, " +
+                "you will be immediately ARRESTED for Dereliction of Duty!";
+
+            PlayRadioClip(radioMessageClip);
+            ShowSystemNotice(stateWarning);
+
+            if (UI.DocumentViewerUI.Instance != null)
+            {
+                UI.DocumentViewerUI.Instance.OpenCustomDocument("URGENT WARNING FROM STATE COMMAND", stateWarning);
+            }
+        }
+
+        /// <summary>
+        /// เรียกเมื่อผู้เล่นกดดึงเอกสารล่าสุดกลับมาจากถังขยะ (Stack.Pop)
+        /// </summary>
+        public void HandleDocumentRecoveredFromTrash(DocumentDataSO recoveredDoc)
+        {
+            if (recoveredDoc == null)
+            {
+                return;
+            }
+
+            if (PendingReprintDocument == recoveredDoc)
+            {
+                PendingReprintDocument = null;
+            }
+
+            ShowSystemNotice($"Recovered '{recoveredDoc.DocumentTitle}' from the Trash Bin and placed it back on the desk.");
+        }
+
+        /// <summary>
+        /// เรียกจาก GameManager เมื่อผู้เล่นตัดสินใจต่อรถ 1 คัน เพื่อตรวจว่าตรงกับรถต้องสงสัยใน Side Quest หรือไม่
+        /// </summary>
+        public void NotifyVehicleDecision(VehicleDataSO vehicle, PlayerDecision decision)
+        {
+            if (ActiveSideQuest == null || vehicle == null || ActiveSideQuest.SuspectVehicleData == null)
+            {
+                return;
+            }
+
+            if (vehicle == ActiveSideQuest.SuspectVehicleData ||
+                string.Equals(vehicle.FrontLicensePlate, ActiveSideQuest.SuspectVehicleData.FrontLicensePlate, StringComparison.OrdinalIgnoreCase))
+            {
+                bool isAnomalySuspect = vehicle.EffectiveStatus == NPCStatus.Anomaly;
+                bool handledCorrectly = (isAnomalySuspect && decision == PlayerDecision.Eliminate) ||
+                                        (!isAnomalySuspect && decision == PlayerDecision.Deny);
+
+                if (handledCorrectly)
+                {
+                    CompleteQuest(ActiveSideQuest);
                 }
             }
         }

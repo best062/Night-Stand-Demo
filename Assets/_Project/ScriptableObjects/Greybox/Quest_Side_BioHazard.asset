@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 239f30830f0c0ee4f9acab68a467d7fd, type: 3}
+  m_Name: Quest_Side_BioHazard
+  m_EditorClassIdentifier: Assembly-CSharp::NightStand.Data.QuestDataSO
+  questId: sq_biohazard
+  questTitle: 'SQ4: Eliminate Bio-Hazard Vehicle (BZ-4404)'
+  category: 1
+  triggerWave: 2
+  description: Read Bio-Containment Alert #4404. Eliminate Toxic Yellow Sedan (BZ-4404) with Eliminator (Slot 3).
+  partnerIntroMessage: Wave 2 Priority Alert at the Terminal Box! State Bio-Containment sent an urgent target.
+  partnerCompleteMessage: Bio-Hazard BZ-4404 neutralized! Containment team confirms clean elimination.
+  rewardDeskSpawnIndex: -1
+  rewardEquipmentSlotIndex: -1
+  questIntelDocument: {fileID: 11400000, guid: de8ea10dc80b62a4285c6934eaabd73b, type: 2}
+  suspectVehicleData: {fileID: 11400000, guid: 7cb89ef5a7406a949adb37352b78531e, type: 2}
+  isFakeIntelQuest: 0

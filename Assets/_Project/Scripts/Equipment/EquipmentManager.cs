@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using NightStand.Items;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -34,7 +35,8 @@ namespace NightStand.Equipment
         public Transform PlayerCamera => playerCamera;
         public int CurrentSlotIndex { get; private set; } = -1;
         public EquipmentItemBase CurrentItem { get; private set; }
-        public bool HasEquippedItem => CurrentItem != null;
+        public DocumentInteractable HeldDocument { get; private set; }
+        public bool HasEquippedItem => CurrentItem != null || HeldDocument != null;
         public bool IsInputEnabled { get; private set; } = true;
         public IReadOnlyList<EquipmentSlot> Slots => slots;
 
@@ -81,7 +83,18 @@ namespace NightStand.Equipment
 
         public bool TryUseCurrentItem()
         {
-            if (!IsInputEnabled || CurrentItem == null)
+            if (!IsInputEnabled)
+            {
+                return false;
+            }
+
+            if (HeldDocument != null)
+            {
+                HeldDocument.OpenOverlayView();
+                return true;
+            }
+
+            if (CurrentItem == null)
             {
                 return false;
             }
@@ -89,11 +102,92 @@ namespace NightStand.Equipment
             return CurrentItem.TryUse();
         }
 
+        public Transform GetActiveHeldTransform()
+        {
+            if (HeldDocument != null)
+            {
+                return HeldDocument.transform;
+            }
+
+            return CurrentItem != null ? CurrentItem.transform : null;
+        }
+
+        public void HoldDocument(DocumentInteractable doc)
+        {
+            if (doc == null)
+            {
+                return;
+            }
+
+            GetComponent<ItemInspectorController>()?.CancelFlourishIfActive();
+
+            if (HeldDocument != null && HeldDocument != doc)
+            {
+                ReturnHeldDocumentToDesk();
+            }
+
+            if (CurrentItem != null)
+            {
+                CurrentItem.gameObject.SetActive(false);
+            }
+
+            HeldDocument = doc;
+            doc.AttachToHand(rightHandAnchor);
+            OnEquipmentChanged?.Invoke(CurrentSlotIndex, CurrentItem);
+        }
+
+        public void ReturnHeldDocumentToDesk()
+        {
+            if (HeldDocument == null)
+            {
+                return;
+            }
+
+            GetComponent<ItemInspectorController>()?.CancelFlourishIfActive();
+
+            DocumentInteractable doc = HeldDocument;
+            HeldDocument = null;
+            doc.ReturnToDeskSpot();
+
+            if (CurrentItem != null)
+            {
+                CurrentItem.gameObject.SetActive(true);
+            }
+
+            OnEquipmentChanged?.Invoke(CurrentSlotIndex, CurrentItem);
+        }
+
+        public void DiscardHeldSideQuestDocument()
+        {
+            if (HeldDocument == null)
+            {
+                return;
+            }
+
+            GetComponent<ItemInspectorController>()?.CancelFlourishIfActive();
+
+            DocumentInteractable doc = HeldDocument;
+            HeldDocument = null;
+            Destroy(doc.gameObject);
+
+            if (CurrentItem != null)
+            {
+                CurrentItem.gameObject.SetActive(true);
+            }
+
+            OnEquipmentChanged?.Invoke(CurrentSlotIndex, CurrentItem);
+        }
+
         public void EquipSlot(int index)
         {
             if (index < 0 || index >= slots.Count)
             {
                 return;
+            }
+
+            if (HeldDocument != null)
+            {
+                ReturnHeldDocumentToDesk();
             }
 
             EquipmentSlot targetSlot = slots[index];

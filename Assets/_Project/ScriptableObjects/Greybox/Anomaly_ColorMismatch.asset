@@ -13,6 +13,6 @@ MonoBehaviour:
   m_Name: Anomaly_ColorMismatch
   m_EditorClassIdentifier: Assembly-CSharp::NightStand.Data.AnomalyDataSO
   anomalyName: Color Mismatch Vehicle
-  appearWave: 2
+  appearWave: 1
   vehicleClue: Resident List says White Sedan for AB-1234, but this car is Matte Black!
   abnormalDialogues: []

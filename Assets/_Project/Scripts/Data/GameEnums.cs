@@ -38,7 +38,9 @@ namespace NightStand.Data
         None,
         Win_ShiftComplete,
         Lose_Infiltrated,
-        Lose_KilledInnocent
+        Lose_KilledInnocent,
+        Lose_DerelictionOfDuty,
+        Secret_FiredForLaziness
     }
 
     /// <summary>

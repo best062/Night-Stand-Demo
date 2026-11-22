@@ -16,10 +16,17 @@ namespace NightStand.Core
         private const float Wave3StartInGameMinutes = 8f * 60f; // 02:00 (ผ่านไป 8 ชม.)
 
         [Header("Shift Settings")]
-        [Tooltip("ระยะเวลา 1 กะในเวลาจริง (วินาที) ค่าเริ่มต้น 5.5 นาที = 330 วินาที")]
+        [Tooltip("ระยะเวลาช่วงก่อนเข้างาน 17:30 - 18:00 น. (วินาทีจริง) เมื่อครบแล้วเวลาจะหยุดรอให้ตอกบัตร")]
+        [SerializeField, Min(1f)] private float preShiftDurationSeconds = 15f;
+
+        [Tooltip("ระยะเวลา 1 กะหลัก 18:00 - 06:00 น. ในเวลาจริง (วินาที) ค่าเริ่มต้น 5.5 นาที = 330 วินาที")]
         [SerializeField] private float shiftDurationSeconds = 330f;
 
         [SerializeField] private bool autoStartOnPlay = true;
+        [Tooltip("เริ่มเกมที่เวลา 17:30 น. นับเวลาเดินไปถึง 18:00 น. แล้วหยุดรอตอกบัตรก่อนเริ่มเกมหลัก")]
+        [SerializeField] private bool requireClockInBeforeShift = true;
+        [Tooltip("เมื่อถึง 06:00 น. ต้องเดินไปตอกบัตรออกงาน (Clock-Out) ที่ตู้ Terminal ก่อนจบกะ")]
+        [SerializeField] private bool requireClockOutAfterShift = true;
 
         [Header("Debug / Testing")]
         [Tooltip("ตัวคูณความเร็วเวลาสำหรับทดสอบ (ค่าปกติ = 1)")]
@@ -34,10 +41,17 @@ namespace NightStand.Core
         public event Action<GameWave> OnWaveChanged;
         public event Action<int, int> OnTimeUpdated;
         public event Action OnShiftEnded;
+        public event Action OnShiftClockedIn;
+        public event Action OnClockInRequired;
+        public event Action OnClockOutRequired;
 
         public GameWave CurrentWave { get; private set; } = GameWave.Wave1;
-        public int CurrentHour { get; private set; } = StartHour;
-        public int CurrentMinute { get; private set; } = 0;
+        public int CurrentHour { get; private set; } = 17;
+        public int CurrentMinute { get; private set; } = 30;
+        public bool IsPreShift { get; private set; }
+        public bool IsWaitingForClockIn { get; private set; }
+        public bool HasClockedInForShift { get; private set; }
+        public bool IsWaitingForClockOut { get; private set; }
         public bool IsRunning { get; private set; }
         public bool HasShiftEnded { get; private set; }
         public float NormalizedProgress => shiftDurationSeconds > 0f
@@ -46,12 +60,35 @@ namespace NightStand.Core
 
         public string FormattedTime => $"{CurrentHour:00}:{CurrentMinute:00}";
 
+        private float elapsedPreShiftSeconds;
         private float elapsedRealSeconds;
         private int lastReportedTotalMinute = -1;
 
+        private void Awake()
+        {
+            if (requireClockInBeforeShift)
+            {
+                IsPreShift = true;
+                IsWaitingForClockIn = false;
+                HasClockedInForShift = false;
+                IsRunning = true;
+                CurrentHour = 17;
+                CurrentMinute = 30;
+            }
+            else
+            {
+                IsPreShift = false;
+                HasClockedInForShift = true;
+            }
+        }
+
         private void Start()
         {
-            if (autoStartOnPlay)
+            if (requireClockInBeforeShift)
+            {
+                EnterPreShiftState();
+            }
+            else if (autoStartOnPlay)
             {
                 StartShift();
             }
@@ -61,10 +98,105 @@ namespace NightStand.Core
             }
         }
 
+        /// <summary>
+        /// เริ่มเกมที่เวลา 17:30 น. และเริ่มเดินเวลาไปจนถึง 18:00 น. แล้วหยุดรอตอกบัตร
+        /// </summary>
+        public void EnterPreShiftState()
+        {
+            IsPreShift = true;
+            IsWaitingForClockIn = false;
+            HasClockedInForShift = false;
+            HasShiftEnded = false;
+            IsRunning = true;
+            elapsedPreShiftSeconds = 0f;
+            lastReportedTotalMinute = -1;
+            CurrentHour = 17;
+            CurrentMinute = 30;
+            OnTimeUpdated?.Invoke(CurrentHour, CurrentMinute);
+        }
+
+        /// <summary>
+        /// เรียกเมื่อผู้เล่นเสียบบัตรประชาชนและเก็บบัตรคืนที่ตู้ตอกบัตรเสร็จสิ้น -> เริ่มเกมหลัก 18:00 น.
+        /// </summary>
+        public void ClockInAndStartShift()
+        {
+            if (HasClockedInForShift)
+            {
+                return;
+            }
+
+            IsPreShift = false;
+            IsWaitingForClockIn = false;
+            HasClockedInForShift = true;
+            StartShift();
+            OnShiftClockedIn?.Invoke();
+        }
+
+        /// <summary>
+        /// เริ่มต้นกะหลักตั้งแต่เวลา 18:00 น. (Wave 1)
+        /// </summary>
+        public void StartShift()
+        {
+            IsPreShift = false;
+            IsWaitingForClockIn = false;
+            HasClockedInForShift = true;
+            elapsedRealSeconds = 0f;
+            lastReportedTotalMinute = -1;
+            HasShiftEnded = false;
+            IsRunning = true;
+
+            UpdateTimeState(0f);
+            SetWave(GameWave.Wave1, forceNotify: true);
+        }
+
         private void Update()
         {
             if (!IsRunning || HasShiftEnded)
             {
+                return;
+            }
+
+            // ช่วง 17:30 -> 18:00 น. นับเวลาเดินปกติ แต่ยังไม่เสกรถ เมื่อถึง 18:00 น. จะหยุดเวลารอตอกบัตร
+            if (IsPreShift)
+            {
+                if (IsWaitingForClockIn)
+                {
+                    return;
+                }
+
+                elapsedPreShiftSeconds += Time.deltaTime * debugTimeScale;
+                float preProgress = preShiftDurationSeconds > 0f
+                    ? Mathf.Clamp01(elapsedPreShiftSeconds / preShiftDurationSeconds)
+                    : 1f;
+
+                int minuteOffset = Mathf.Clamp(Mathf.FloorToInt(preProgress * 30f), 0, 30);
+                if (minuteOffset != lastReportedTotalMinute)
+                {
+                    lastReportedTotalMinute = minuteOffset;
+                    if (minuteOffset >= 30)
+                    {
+                        CurrentHour = 18;
+                        CurrentMinute = 0;
+                    }
+                    else
+                    {
+                        CurrentHour = 17;
+                        CurrentMinute = 30 + minuteOffset;
+                    }
+                    OnTimeUpdated?.Invoke(CurrentHour, CurrentMinute);
+                }
+
+                if (preProgress >= 1f)
+                {
+                    IsWaitingForClockIn = true;
+                    IsRunning = false;
+                    CurrentHour = 18;
+                    CurrentMinute = 0;
+                    OnTimeUpdated?.Invoke(CurrentHour, CurrentMinute);
+                    Debug.Log("[TimeWaveManager] 18:00 Reached! Time paused waiting for Player to Clock In at Terminal Box.");
+                    OnClockInRequired?.Invoke();
+                }
+
                 return;
             }
 
@@ -79,20 +211,6 @@ namespace NightStand.Core
             {
                 CompleteShift();
             }
-        }
-
-        /// <summary>
-        /// เริ่มต้นกะใหม่ตั้งแต่เวลา 18:00 น. (Wave 1)
-        /// </summary>
-        public void StartShift()
-        {
-            elapsedRealSeconds = 0f;
-            lastReportedTotalMinute = -1;
-            HasShiftEnded = false;
-            IsRunning = true;
-
-            UpdateTimeState(0f);
-            SetWave(GameWave.Wave1, forceNotify: true);
         }
 
         public void PauseTime()
@@ -115,6 +233,11 @@ namespace NightStand.Core
 
         public void AdminSetWave(GameWave targetWave)
         {
+            bool wasNotClockedIn = !HasClockedInForShift;
+            IsPreShift = false;
+            IsWaitingForClockIn = false;
+            HasClockedInForShift = true;
+            IsRunning = true;
             float targetInGameMinutes = targetWave switch
             {
                 GameWave.Wave1 => 0f,
@@ -128,6 +251,11 @@ namespace NightStand.Core
             HasShiftEnded = false;
             UpdateTimeState(targetInGameMinutes);
             SetWave(targetWave, forceNotify: true);
+
+            if (wasNotClockedIn)
+            {
+                OnShiftClockedIn?.Invoke();
+            }
         }
 
         public void AdminJumpNearShiftEnd()
@@ -206,6 +334,35 @@ namespace NightStand.Core
         }
 
         private void CompleteShift()
+        {
+            IsRunning = false;
+
+            if (requireClockOutAfterShift && !IsWaitingForClockOut)
+            {
+                IsWaitingForClockOut = true;
+                CurrentHour = 6;
+                CurrentMinute = 0;
+                OnTimeUpdated?.Invoke(CurrentHour, CurrentMinute);
+                Debug.Log("[TimeWaveManager] 06:00 Reached! Waiting for Player to Clock Out at Terminal Box.");
+                OnClockOutRequired?.Invoke();
+                return;
+            }
+
+            FinalizeShiftEnd();
+        }
+
+        public void ConfirmClockOutAndEndShift()
+        {
+            if (!IsWaitingForClockOut || HasShiftEnded)
+            {
+                return;
+            }
+
+            IsWaitingForClockOut = false;
+            FinalizeShiftEnd();
+        }
+
+        private void FinalizeShiftEnd()
         {
             HasShiftEnded = true;
             IsRunning = false;

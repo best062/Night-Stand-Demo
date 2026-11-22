@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 239f30830f0c0ee4f9acab68a467d7fd, type: 3}
+  m_Name: Quest_Side_FakeBlacklist
+  m_EditorClassIdentifier: Assembly-CSharp::NightStand.Data.QuestDataSO
+  questId: sq_fake_blacklist
+  questTitle: "SQ3: Verify Suspicious Directive (Press [F] 360\xB0 & Trash if Fake)"
+  category: 1
+  triggerWave: 1
+  description: Pick up the suspicious directive from the desk, press [F] to check the back stamp, and throw it in the Trash Bin if fake.
+  partnerIntroMessage: Weird transmission at the Terminal Box... Pick up the printout and press [F] to inspect its back stamp!
+  partnerCompleteMessage: Good catch! That directive was a forgery trying to trick you into shooting an innocent resident.
+  rewardDeskSpawnIndex: -1
+  rewardEquipmentSlotIndex: -1
+  questIntelDocument: {fileID: 11400000, guid: c9ae88a7c408f704ca5a1671a8c36f6f, type: 2}
+  suspectVehicleData: {fileID: 0}
+  isFakeIntelQuest: 1
