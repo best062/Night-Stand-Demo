@@ -120,6 +120,29 @@ namespace NightStand.UI
             }
         }
 
+        public void HideBannerImmediate()
+        {
+            if (hideBannerCoroutine != null)
+            {
+                StopCoroutine(hideBannerCoroutine);
+                hideBannerCoroutine = null;
+            }
+
+            if (radioBannerRoot != null)
+            {
+                radioBannerRoot.SetActive(false);
+            }
+        }
+
+        private void Update()
+        {
+            if (MainMenuUI.Instance != null && MainMenuUI.Instance.IsTitleActive &&
+                radioBannerRoot != null && radioBannerRoot.activeSelf)
+            {
+                HideBannerImmediate();
+            }
+        }
+
         private void HandlePartnerMessage(string message)
         {
             if (MainMenuUI.Instance != null && MainMenuUI.Instance.IsTitleActive)

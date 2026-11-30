@@ -62,9 +62,13 @@ namespace NightStand.UI
                 {
                     activeItemNameText.text = $"Holding: {equipmentManager.HeldDocument.DocumentTitle}  <size=80%><color=#A8D0E6>([Click] Read | [G/F] Inspect | [Q] Put Down)</color></size>";
                 }
+                else if (item != null)
+                {
+                    activeItemNameText.text = $"{item.DisplayName}  <size=78%><color=#9AAEC4>([{slotIndex + 1} / 0 / X] Holster to Empty Hands)</color></size>";
+                }
                 else
                 {
-                    activeItemNameText.text = item != null ? item.DisplayName : "Empty Hand";
+                    activeItemNameText.text = "Empty Hands  <size=78%><color=#9AAEC4>([1-3] Equip Tool)</color></size>";
                 }
             }
 

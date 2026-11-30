@@ -28,7 +28,7 @@ Material:
   - _EMISSION
   m_InvalidKeywords: []
   m_LightmapFlags: 1
-  m_EnableInstancingVariants: 0
+  m_EnableInstancingVariants: 1
   m_DoubleSidedGI: 0
   m_CustomRenderQueue: -1
   stringTagMap:
@@ -132,9 +132,9 @@ Material:
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1
     m_Colors:
-    - _BaseColor: {r: 1, g: 0.95, b: 0.82, a: 1}
-    - _Color: {r: 1, g: 0.95, b: 0.82, a: 1}
-    - _EmissionColor: {r: 3.4, g: 3.23, b: 2.788, a: 3.4}
+    - _BaseColor: {r: 0.95, g: 0.96, b: 1, a: 1}
+    - _Color: {r: 0.95, g: 0.96, b: 1, a: 1}
+    - _EmissionColor: {r: 2.6599998, g: 2.688, b: 2.8, a: 2.8}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

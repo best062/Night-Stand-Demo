@@ -1,4 +1,5 @@
 using NightStand.Core;
+using NightStand.UI;
 using UnityEngine;
 
 namespace NightStand.Equipment
@@ -30,15 +31,22 @@ namespace NightStand.Equipment
             if (Physics.Raycast(ray, out RaycastHit hit, useDistance, targetLayerMask, QueryTriggerInteraction.Collide))
             {
                 ILockable lockable = hit.collider.GetComponentInParent<ILockable>();
-                if (lockable != null && lockable.IsLocked)
+                if (lockable != null)
                 {
-                    bool unlocked = lockable.TryUnlock(Manager != null ? Manager.gameObject : gameObject, keyId);
-                    PlayClip(unlocked ? useClip : failClip);
+                    if (lockable.IsLocked)
+                    {
+                        bool unlocked = lockable.TryUnlock(Manager != null ? Manager.gameObject : gameObject, keyId);
+                        PlayClip(unlocked ? useClip : failClip);
+                        return true;
+                    }
+
+                    PlayerMonologueUI.Speak("Already unlocked that.", 2.6f);
                     return true;
                 }
             }
 
             PlayClip(failClip);
+            PlayerMonologueUI.Speak("Nothing locked within reach right here.", 2.6f);
             return true;
         }
 

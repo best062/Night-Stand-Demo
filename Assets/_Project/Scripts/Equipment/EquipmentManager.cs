@@ -28,7 +28,9 @@ namespace NightStand.Equipment
         // Holds the player's right-hand equipment slots (1-3) for instant slot switching.
         // Time Complexity: EquipSlot(index) O(1) random access
         [SerializeField] private List<EquipmentSlot> slots = new List<EquipmentSlot>(3);
-        [SerializeField] private int startingSlotIndex = 0;
+        [SerializeField] private int startingSlotIndex = -1;
+        [Tooltip("เปิดเพื่อให้เริ่มกะด้วยมือเปล่า ไม่ต้องถืออุปกรณ์ค้างไว้ตลอดเวลา")]
+        [SerializeField] private bool startEmptyHanded = true;
 
         public event Action<int, EquipmentItemBase> OnEquipmentChanged;
 
@@ -56,13 +58,13 @@ namespace NightStand.Equipment
 
         private void Start()
         {
-            if (slots.Count > 0 && startingSlotIndex >= 0 && startingSlotIndex < slots.Count)
+            if (!startEmptyHanded && slots.Count > 0 && startingSlotIndex >= 0 && startingSlotIndex < slots.Count)
             {
                 EquipSlot(startingSlotIndex);
             }
             else
             {
-                OnEquipmentChanged?.Invoke(-1, null);
+                UnequipCurrent();
             }
         }
 
@@ -143,7 +145,12 @@ namespace NightStand.Equipment
                 return;
             }
 
-            GetComponent<ItemInspectorController>()?.CancelFlourishIfActive();
+            ItemInspectorController inspector = GetComponent<ItemInspectorController>();
+            if (inspector != null)
+            {
+                if (inspector.Is360Inspecting) inspector.Exit360Inspect();
+                inspector.CancelFlourishIfActive();
+            }
 
             DocumentInteractable doc = HeldDocument;
             HeldDocument = null;
@@ -164,7 +171,12 @@ namespace NightStand.Equipment
                 return;
             }
 
-            GetComponent<ItemInspectorController>()?.CancelFlourishIfActive();
+            ItemInspectorController inspector = GetComponent<ItemInspectorController>();
+            if (inspector != null)
+            {
+                if (inspector.Is360Inspecting) inspector.Exit360Inspect();
+                inspector.CancelFlourishIfActive();
+            }
 
             DocumentInteractable doc = HeldDocument;
             HeldDocument = null;
@@ -176,6 +188,20 @@ namespace NightStand.Equipment
             }
 
             OnEquipmentChanged?.Invoke(CurrentSlotIndex, CurrentItem);
+        }
+
+        /// <summary>
+        /// กดปุ่มช่องเดิมซ้ำเพื่อเก็บของลงเป็นมือเปล่า (Holster) หรือสลับถืออุปกรณ์ช่องใหม่
+        /// </summary>
+        public void ToggleOrEquipSlot(int index)
+        {
+            if (HeldDocument == null && CurrentSlotIndex == index && CurrentItem != null)
+            {
+                UnequipCurrent();
+                return;
+            }
+
+            EquipSlot(index);
         }
 
         public void EquipSlot(int index)
@@ -215,6 +241,15 @@ namespace NightStand.Equipment
 
         public void UnequipCurrent()
         {
+            GetComponent<ItemInspectorController>()?.CancelFlourishIfActive();
+
+            if (HeldDocument != null)
+            {
+                DocumentInteractable doc = HeldDocument;
+                HeldDocument = null;
+                doc.ReturnToDeskSpot();
+            }
+
             if (CurrentItem != null)
             {
                 CurrentItem.OnUnequip();
@@ -246,9 +281,15 @@ namespace NightStand.Equipment
         {
             if (Keyboard.current != null)
             {
-                if (Keyboard.current.digit1Key.wasPressedThisFrame) EquipSlot(0);
-                else if (Keyboard.current.digit2Key.wasPressedThisFrame) EquipSlot(1);
-                else if (Keyboard.current.digit3Key.wasPressedThisFrame) EquipSlot(2);
+                if (Keyboard.current.digit1Key.wasPressedThisFrame) ToggleOrEquipSlot(0);
+                else if (Keyboard.current.digit2Key.wasPressedThisFrame) ToggleOrEquipSlot(1);
+                else if (Keyboard.current.digit3Key.wasPressedThisFrame) ToggleOrEquipSlot(2);
+                else if (Keyboard.current.digit0Key.wasPressedThisFrame ||
+                         Keyboard.current.xKey.wasPressedThisFrame ||
+                         Keyboard.current.backquoteKey.wasPressedThisFrame)
+                {
+                    UnequipCurrent();
+                }
             }
 
             if (Mouse.current != null)
@@ -268,13 +309,22 @@ namespace NightStand.Equipment
                 return;
             }
 
-            int start = CurrentSlotIndex < 0 ? 0 : CurrentSlotIndex;
-            for (int step = 1; step <= slots.Count; step++)
+            // รวมสถานะมือเปล่า (-1) อยู่ในวงรอบ Scroll Wheel ด้วย (Empty Hands <-> Slot 0 <-> Slot 1 <-> Slot 2)
+            int totalStates = slots.Count + 1; // index 0..slots.Count-1, และ slots.Count แทน Empty Hands (-1)
+            int currentState = CurrentSlotIndex < 0 ? slots.Count : CurrentSlotIndex;
+
+            for (int step = 1; step <= totalStates; step++)
             {
-                int candidate = (start + direction * step + slots.Count) % slots.Count;
-                if (slots[candidate].unlocked && slots[candidate].itemInstance != null)
+                int nextState = (currentState + direction * step + totalStates) % totalStates;
+                if (nextState == slots.Count)
                 {
-                    EquipSlot(candidate);
+                    UnequipCurrent();
+                    return;
+                }
+
+                if (slots[nextState].unlocked && slots[nextState].itemInstance != null)
+                {
+                    EquipSlot(nextState);
                     return;
                 }
             }

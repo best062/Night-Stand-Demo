@@ -103,15 +103,31 @@ namespace NightStand.Core
 
         private void Start()
         {
+            bool onTitleScreen = UI.MainMenuUI.Instance != null && UI.MainMenuUI.Instance.IsTitleActive;
+
             if (mainQuest != null)
             {
-                StartQuest(mainQuest);
+                StartQuest(mainQuest, suppressNotification: onTitleScreen);
             }
 
-            if (timeWaveManager != null && timeWaveManager.IsPreShift)
+            if (!onTitleScreen && timeWaveManager != null && timeWaveManager.IsPreShift)
             {
                 ShowSystemNotice("Arrived at 17:30 (30 mins before shift). Wait for 18:00 or go to the Terminal Box to clock in with your ID Card.");
             }
+        }
+
+        /// <summary>
+        /// เรียกจาก MainMenuUI ทันทีที่ผู้เล่นกดปุ่มเริ่มเข้ากะ (Start Night Shift) เพื่อแจ้งเตือนตอนเข้าสู่ฉากจริงเท่านั้น
+        /// </summary>
+        public void NotifyEnteredPreShiftFromMenu()
+        {
+            if (mainQuest != null && ActiveMainQuest == null)
+            {
+                StartQuest(mainQuest, suppressNotification: true);
+            }
+
+            PlayRadioClip(radioMessageClip);
+            ShowSystemNotice("Arrived at 17:30 (30 mins before shift). Wait for 18:00, then insert your ID Card at the Terminal Box to Clock In.");
         }
 
         private void HandleShiftClockedIn()
@@ -127,7 +143,7 @@ namespace NightStand.Core
             ShowSystemNotice("06:00 AM! Shift hours complete. Follow the Waypoint to the Terminal Box and Clock Out with your ID Card!");
         }
 
-        public void StartQuest(QuestDataSO quest)
+        public void StartQuest(QuestDataSO quest, bool suppressNotification = false)
         {
             if (quest == null || startedQuestIds.Contains(quest.QuestId))
             {
@@ -146,12 +162,15 @@ namespace NightStand.Core
                 ActiveSideQuest = quest;
             }
 
-            PlayRadioClip(radioMessageClip);
             OnQuestStarted?.Invoke(quest);
 
-            if (!string.IsNullOrWhiteSpace(quest.PartnerIntroMessage))
+            if (!suppressNotification)
             {
-                OnPartnerMessage?.Invoke(quest.PartnerIntroMessage);
+                PlayRadioClip(radioMessageClip);
+                if (!string.IsNullOrWhiteSpace(quest.PartnerIntroMessage))
+                {
+                    OnPartnerMessage?.Invoke(quest.PartnerIntroMessage);
+                }
             }
         }
 
@@ -188,6 +207,11 @@ namespace NightStand.Core
             else if (quest == ActiveSideQuest)
             {
                 ActiveSideQuest = null;
+                CleanupSideQuestPaper(quest);
+            }
+            else if (quest.Category == QuestCategory.SideQuest)
+            {
+                CleanupSideQuestPaper(quest);
             }
 
             PlayRadioClip(questCompleteClip);
@@ -489,10 +513,37 @@ namespace NightStand.Core
             QuestDataSO failedQuest = ActiveSideQuest;
             ActiveSideQuest = null;
             completedQuestIds.Add(failedQuest.QuestId);
+            CleanupSideQuestPaper(failedQuest);
 
             PlayRadioClip(radioMessageClip);
             OnQuestCompleted?.Invoke(failedQuest);
             ShowSystemNotice($"[SIDE QUEST FAILED] '{failedQuest.QuestTitle}': {reason}");
+        }
+
+        private void CleanupSideQuestPaper(QuestDataSO quest)
+        {
+            if (quest == null)
+            {
+                return;
+            }
+
+            if (PendingReprintDocument != null && PendingReprintDocument == quest.QuestIntelDocument)
+            {
+                PendingReprintDocument = null;
+            }
+
+            if (deskItemSpawner == null)
+            {
+                deskItemSpawner = FindFirstObjectByType<DeskItemSpawner>();
+            }
+            deskItemSpawner?.ClearActiveSideQuestDocument(equipmentManager);
+
+            // ล้างถังขยะเฉพาะเมื่อเอกสารในถังขยะเป็นของเควสต์ที่เพิ่งเคลียร์เสร็จ (เช่น Fake Intel)
+            TrashBinInteractable trashBin = FindFirstObjectByType<TrashBinInteractable>();
+            if (trashBin != null && quest.IsFakeIntelQuest)
+            {
+                trashBin.ClearTrashStack();
+            }
         }
 
         private void GrantQuestRewards(QuestDataSO quest)

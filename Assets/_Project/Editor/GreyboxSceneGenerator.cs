@@ -32,7 +32,7 @@ namespace NightStand.Editor
         private const string MaterialsFolder = "Assets/_Project/Materials/Greybox";
         private const string ScriptableObjectsFolder = "Assets/_Project/ScriptableObjects/Greybox";
         private const string ScenesFolder = "Assets/_Project/Scenes";
-        private const float StreetLampBrightnessMultiplier = 4.5f;
+        private const float StreetLampBrightnessMultiplier = 5.2f;
 
         private static Material matAsphalt;
         private static Material matGround;
@@ -61,6 +61,11 @@ namespace NightStand.Editor
         private static Material matHouseRoof;
         private static Material matFabricChair;
         private static Material matParticleSoftGlow;
+        private static Material matRollingFogCloud;
+        private static Material matVolumetricCool;
+        private static Material matVolumetricWarm;
+        private static Material matVolumetricRed;
+        private static Mesh meshVolumetricCone;
 
         [MenuItem("NightStand/Generate Greybox Test Scene")]
         public static void GenerateGreyboxTestScene()
@@ -332,11 +337,17 @@ namespace NightStand.Editor
             );
             matHouseRoof = GetOrCreateLitMaterial("M_VillageHouseRoof", new Color(0.14f, 0.11f, 0.12f));
             matFabricChair = GetOrCreateLitMaterial("M_FabricChair", new Color(0.14f, 0.16f, 0.20f));
-            matWarmLampGlow = GetOrCreateEmissiveMaterial("M_WarmLampGlow", new Color(1f, 0.82f, 0.48f), 3.4f);
-            matCoolSignGlow = GetOrCreateEmissiveMaterial("M_CoolSignGlow", new Color(0.45f, 0.88f, 1f), 2.6f);
-            matHeadlightGlow = GetOrCreateEmissiveMaterial("M_HeadlightGlow", new Color(1f, 0.95f, 0.82f), 3.4f);
-            matRedGlow = GetOrCreateEmissiveMaterial("M_RedGlow", new Color(1f, 0.14f, 0.12f), 3.2f);
+            matWarmLampGlow = GetOrCreateEmissiveMaterial("M_WarmLampGlow", new Color(1f, 0.85f, 0.60f), 2.4f);
+            matCoolSignGlow = GetOrCreateEmissiveMaterial("M_CoolSignGlow", new Color(0.45f, 0.88f, 1f), 2.2f);
+            matHeadlightGlow = GetOrCreateEmissiveMaterial("M_HeadlightGlow", new Color(0.95f, 0.96f, 1f), 2.8f);
+            matRedGlow = GetOrCreateEmissiveMaterial("M_RedGlow", new Color(1f, 0.14f, 0.12f), 2.8f);
             matParticleSoftGlow = GetOrCreateParticleMaterial("M_SoftParticleGlow", texPack.softGlowParticle);
+            matRollingFogCloud = GetOrCreateAlphaFogMaterial("M_RollingFogCloud", texPack.fogCloudPuff, new Color(0.72f, 0.83f, 0.94f, 0.72f));
+
+            matVolumetricCool = GetOrCreateVolumetricBeamMaterial("M_VolumetricBeam_Cool", texPack.volumetricBeam, new Color(0.82f, 0.92f, 1.0f, 0.13f));
+            matVolumetricWarm = GetOrCreateVolumetricBeamMaterial("M_VolumetricBeam_Warm", texPack.volumetricBeam, new Color(0.96f, 0.88f, 0.72f, 0.085f));
+            matVolumetricRed = GetOrCreateVolumetricBeamMaterial("M_VolumetricBeam_Red", texPack.volumetricBeam, new Color(1.0f, 0.16f, 0.12f, 0.18f));
+            meshVolumetricCone = GetOrCreateVolumetricConeMeshAsset();
         }
 
         private static Material GetOrCreatePbrMaterial(
@@ -383,6 +394,7 @@ namespace NightStand.Editor
                 if (mat.HasProperty("_BumpScale")) mat.SetFloat("_BumpScale", bumpScale);
             }
 
+            mat.enableInstancing = true;
             EditorUtility.SetDirty(mat);
             return mat;
         }
@@ -419,8 +431,182 @@ namespace NightStand.Editor
             mat.SetInt("_ZWrite", 0);
             mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             mat.renderQueue = (int)RenderQueue.Transparent;
+            mat.enableInstancing = true;
             EditorUtility.SetDirty(mat);
             return mat;
+        }
+
+        private static Material GetOrCreateAlphaFogMaterial(string name, Texture2D fogTex, Color tint)
+        {
+            string path = $"{MaterialsFolder}/{name}.mat";
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Particles/Standard Unlit");
+            if (mat == null)
+            {
+                mat = new Material(shader);
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            else if (shader != null && mat.shader != shader)
+            {
+                mat.shader = shader;
+            }
+
+            mat.color = tint;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", tint);
+            if (fogTex != null)
+            {
+                mat.mainTexture = fogTex;
+                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", fogTex);
+            }
+
+            // Alpha-Blended (SrcAlpha / OneMinusSrcAlpha) เพื่อให้กลุ่มควันหมอกเห็นตัวตนทึบนวลแม้ทับพื้นดำมืด
+            if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f); // Transparent
+            if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 0f);     // Alpha
+            if (mat.HasProperty("_Cull")) mat.SetFloat("_Cull", 0f);       // Two-sided
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+            mat.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+            mat.SetInt("_ZWrite", 0);
+            mat.SetInt("_Cull", (int)CullMode.Off);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = (int)RenderQueue.Transparent + 2;
+            mat.enableInstancing = true;
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Material GetOrCreateVolumetricBeamMaterial(string name, Texture2D beamTex, Color tint)
+        {
+            string path = $"{MaterialsFolder}/{name}.mat";
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Particles/Standard Unlit");
+            if (mat == null)
+            {
+                mat = new Material(shader);
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            else if (shader != null && mat.shader != shader)
+            {
+                mat.shader = shader;
+            }
+
+            mat.color = tint;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", tint);
+            if (beamTex != null)
+            {
+                mat.mainTexture = beamTex;
+                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", beamTex);
+            }
+
+            if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f); // Transparent
+            if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 2f);     // Additive
+            if (mat.HasProperty("_Cull")) mat.SetFloat("_Cull", 0f);       // Two-sided soft haze
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+            mat.SetInt("_DstBlend", (int)BlendMode.One);
+            mat.SetInt("_ZWrite", 0);
+            mat.SetInt("_Cull", (int)CullMode.Off);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = (int)RenderQueue.Transparent + 5;
+            mat.enableInstancing = true;
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        /// <summary>
+        /// สร้าง Mesh กรวยลำแสงซ้อน 3 ชั้น (Inner Hotspot + Mid Haze + Outer Spill = 96 สามเหลี่ยม)
+        /// ให้ขอบแสงด้านข้างนุ่มเนียนจากทุกมุมมอง 360° แบบไม่ต้องพึ่ง Volumetric Shader กินสเปก
+        /// </summary>
+        private static Mesh GetOrCreateVolumetricConeMeshAsset()
+        {
+            string meshPath = $"{PrefabsFolder}/Mesh_VolumetricCone.asset";
+            Mesh existing = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
+            if (existing != null)
+            {
+                return existing;
+            }
+
+            const int segs = 16;
+            float[] shellRadii = { 0.36f, 0.68f, 1.00f };
+            float[] shellAlphas = { 0.48f, 0.25f, 0.10f };
+
+            List<Vector3> verts = new List<Vector3>();
+            List<Vector2> uvs = new List<Vector2>();
+            List<Color> cols = new List<Color>();
+            List<int> tris = new List<int>();
+
+            for (int s = 0; s < shellRadii.Length; s++)
+            {
+                float rNear = 0.045f * shellRadii[s];
+                float rFar = 0.50f * shellRadii[s];
+                Color cNear = new Color(1f, 1f, 1f, shellAlphas[s]);
+                Color cFar = new Color(1f, 1f, 1f, shellAlphas[s] * 0.65f);
+
+                int baseIdx = verts.Count;
+                for (int i = 0; i <= segs; i++)
+                {
+                    float u = i / (float)segs;
+                    float ang = u * Mathf.PI * 2f;
+                    float cos = Mathf.Cos(ang);
+                    float sin = Mathf.Sin(ang);
+
+                    verts.Add(new Vector3(cos * rNear, sin * rNear, 0f));
+                    uvs.Add(new Vector2(u, 0f));
+                    cols.Add(cNear);
+
+                    verts.Add(new Vector3(cos * rFar, sin * rFar, 1f));
+                    uvs.Add(new Vector2(u, 1f));
+                    cols.Add(cFar);
+                }
+
+                for (int i = 0; i < segs; i++)
+                {
+                    int i0 = baseIdx + i * 2;
+                    int i1 = i0 + 1;
+                    int i2 = i0 + 2;
+                    int i3 = i0 + 3;
+
+                    tris.Add(i0); tris.Add(i1); tris.Add(i2);
+                    tris.Add(i2); tris.Add(i1); tris.Add(i3);
+                }
+            }
+
+            Mesh mesh = new Mesh { name = "Mesh_VolumetricCone" };
+            mesh.SetVertices(verts);
+            mesh.SetUVs(0, uvs);
+            mesh.SetColors(cols);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+
+            AssetDatabase.CreateAsset(mesh, meshPath);
+            return mesh;
+        }
+
+        private static GameObject CreateVolumetricBeamChild(
+            string name,
+            Transform parent,
+            Vector3 localPos,
+            Quaternion localRot,
+            Vector3 coneScale,
+            Material beamMat)
+        {
+            GameObject beam = new GameObject(name);
+            beam.transform.SetParent(parent, false);
+            beam.transform.localPosition = localPos;
+            beam.transform.localRotation = localRot;
+            beam.transform.localScale = coneScale;
+
+            MeshFilter mf = beam.AddComponent<MeshFilter>();
+            mf.sharedMesh = meshVolumetricCone;
+
+            MeshRenderer mr = beam.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = beamMat;
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+            mr.lightProbeUsage = LightProbeUsage.Off;
+            mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            return beam;
         }
 
         private static void ConfigureUrpAdditionalLightLimit()
@@ -454,9 +640,10 @@ namespace NightStand.Editor
                 bloom = profile.Add<Bloom>(true);
             }
             bloom.active = true;
-            bloom.threshold.Override(1.1f);
-            bloom.intensity.Override(0.85f);
-            bloom.scatter.Override(0.62f);
+            bloom.threshold.Override(1.02f);
+            bloom.intensity.Override(0.95f);
+            bloom.scatter.Override(0.66f);
+            bloom.downscale.Override(BloomDownscaleMode.Quarter);
 
             if (!profile.TryGet(out Tonemapping tonemapping))
             {
@@ -470,33 +657,37 @@ namespace NightStand.Editor
                 colorAdj = profile.Add<ColorAdjustments>(true);
             }
             colorAdj.active = true;
-            colorAdj.contrast.Override(14f);
-            colorAdj.saturation.Override(8f);
-            colorAdj.colorFilter.Override(new Color(0.95f, 0.97f, 1f));
+            colorAdj.contrast.Override(18f);
+            colorAdj.saturation.Override(-12f);
+            colorAdj.colorFilter.Override(new Color(0.92f, 0.96f, 1f));
+
+            // Cinematic Detective Split-Toning (Cold Slate-Teal Shadows + Pale Warm-Ivory Highlights)
+            if (!profile.TryGet(out SplitToning splitToning))
+            {
+                splitToning = profile.Add<SplitToning>(true);
+            }
+            splitToning.active = true;
+            splitToning.shadows.Override(new Color(0.32f, 0.47f, 0.56f));
+            splitToning.highlights.Override(new Color(0.55f, 0.51f, 0.44f));
+            splitToning.balance.Override(-18f);
 
             if (!profile.TryGet(out Vignette vignette))
             {
                 vignette = profile.Add<Vignette>(true);
             }
             vignette.active = true;
-            vignette.intensity.Override(0.30f);
-            vignette.smoothness.Override(0.42f);
+            vignette.intensity.Override(0.34f);
+            vignette.smoothness.Override(0.46f);
 
-            if (!profile.TryGet(out FilmGrain grain))
+            // ปิด FilmGrain และ ChromaticAberration เริ่มต้นเพื่อประหยัด Pixel Shader Bandwidth ตอนหันกล้องเร็วๆ บนจอ Fullscreen
+            if (profile.TryGet(out FilmGrain grain))
             {
-                grain = profile.Add<FilmGrain>(true);
+                grain.active = false;
             }
-            grain.active = true;
-            grain.type.Override(FilmGrainLookup.Thin1);
-            grain.intensity.Override(0.15f);
-            grain.response.Override(0.8f);
-
-            if (!profile.TryGet(out ChromaticAberration chroma))
+            if (profile.TryGet(out ChromaticAberration chroma))
             {
-                chroma = profile.Add<ChromaticAberration>(true);
+                chroma.active = false;
             }
-            chroma.active = true;
-            chroma.intensity.Override(0.05f);
 
             EditorUtility.SetDirty(profile);
 
@@ -513,6 +704,11 @@ namespace NightStand.Editor
             Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (mat != null)
             {
+                if (!mat.enableInstancing)
+                {
+                    mat.enableInstancing = true;
+                    EditorUtility.SetDirty(mat);
+                }
                 return mat;
             }
 
@@ -523,6 +719,7 @@ namespace NightStand.Editor
             {
                 mat.SetColor("_BaseColor", color);
             }
+            mat.enableInstancing = true;
 
             AssetDatabase.CreateAsset(mat, path);
             return mat;
@@ -547,6 +744,7 @@ namespace NightStand.Editor
                 mat.SetColor("_EmissionColor", color * emissionIntensity);
                 mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
             }
+            mat.enableInstancing = true;
             EditorUtility.SetDirty(mat);
             return mat;
         }
@@ -557,6 +755,11 @@ namespace NightStand.Editor
             Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (mat != null)
             {
+                if (!mat.enableInstancing)
+                {
+                    mat.enableInstancing = true;
+                    EditorUtility.SetDirty(mat);
+                }
                 return mat;
             }
 
@@ -573,6 +776,7 @@ namespace NightStand.Editor
             mat.SetInt("_ZWrite", 0);
             mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             mat.renderQueue = (int)RenderQueue.Transparent;
+            mat.enableInstancing = true;
 
             AssetDatabase.CreateAsset(mat, path);
             return mat;
@@ -580,11 +784,13 @@ namespace NightStand.Editor
 
         private static Light ConfigureNightLighting()
         {
-            RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.016f, 0.018f, 0.03f);
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.095f, 0.130f, 0.170f);
+            RenderSettings.ambientEquatorColor = new Color(0.105f, 0.145f, 0.188f);
+            RenderSettings.ambientGroundColor = new Color(0.025f, 0.035f, 0.046f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = new Color(0.005f, 0.006f, 0.012f);
+            RenderSettings.fogColor = new Color(0.115f, 0.160f, 0.208f);
             RenderSettings.fogDensity = 0.028f;
 
             Shader procShader = Shader.Find("Skybox/Procedural");
@@ -597,10 +803,10 @@ namespace NightStand.Editor
                     skyMat = new Material(procShader);
                     AssetDatabase.CreateAsset(skyMat, skyPath);
                 }
-                skyMat.SetColor("_SkyTint", new Color(0.14f, 0.07f, 0.11f));
-                skyMat.SetColor("_GroundColor", new Color(0.003f, 0.003f, 0.005f));
-                skyMat.SetFloat("_Exposure", 0.22f);
-                skyMat.SetFloat("_AtmosphereThickness", 0.85f);
+                skyMat.SetColor("_SkyTint", new Color(0.14f, 0.195f, 0.255f));
+                skyMat.SetColor("_GroundColor", new Color(0.110f, 0.154f, 0.200f));
+                skyMat.SetFloat("_Exposure", 0.34f);
+                skyMat.SetFloat("_AtmosphereThickness", 1.12f);
                 skyMat.SetFloat("_SunSize", 0.0f);
                 EditorUtility.SetDirty(skyMat);
                 RenderSettings.skybox = skyMat;
@@ -609,9 +815,10 @@ namespace NightStand.Editor
             GameObject moonObj = new GameObject("Moonlight_Directional");
             Light moon = moonObj.AddComponent<Light>();
             moon.type = LightType.Directional;
-            moon.color = new Color(0.45f, 0.55f, 0.82f);
-            moon.intensity = 0.08f;
-            moonObj.transform.rotation = Quaternion.Euler(25f, -35f, 0f);
+            moon.color = new Color(0.58f, 0.74f, 0.88f);
+            moon.intensity = 0.16f;
+            moon.shadows = LightShadows.None;
+            moonObj.transform.rotation = Quaternion.Euler(28f, -35f, 0f);
             RenderSettings.sun = moon;
             return moon;
         }
@@ -637,6 +844,7 @@ namespace NightStand.Editor
                     groundTile.transform.position = new Vector3(gx * 20f - 10f, -0.02f, gz * 20f - 10f);
                     groundTile.transform.localScale = new Vector3(2f, 1f, 2f);
                     groundTile.GetComponent<Renderer>().sharedMaterial = matGround;
+                    GameObjectUtility.SetStaticEditorFlags(groundTile, StaticEditorFlags.BatchingStatic);
                 }
             }
 
@@ -716,8 +924,8 @@ namespace NightStand.Editor
             );
 
             // Warm Gate Pillar Lanterns
-            CreateWallLantern("GateLantern_Left", villageArch, new Vector3(-4f, 3.1f, 17.32f), 3.2f, 8.5f);
-            CreateWallLantern("GateLantern_Right", villageArch, new Vector3(4f, 3.1f, 17.32f), 3.2f, 8.5f);
+            CreateWallLantern("GateLantern_Left", villageArch, new Vector3(-4f, 3.1f, 17.32f), 5.6f, 10.5f);
+            CreateWallLantern("GateLantern_Right", villageArch, new Vector3(4f, 3.1f, 17.32f), 5.6f, 10.5f);
 
             // Perimeter Low Concrete Walls & Iron Fence Bars extending Left and Right
             CreatePerimeterFenceSection("PerimeterFence_Left", villageArch, -16.5f, 18f, 23.5f);
@@ -824,12 +1032,55 @@ namespace NightStand.Editor
                 CreateStylizedPineTree($"NightTree_{i + 1:00}", treesRoot, treePos, scale);
             }
 
-            // Atmospheric Floating Dust Motes & Lamp Moths Particle Systems
+            // Atmospheric Dual-Layer Rolling Fog Clouds, Floating Dust Motes & Lamp Moths Particle Systems
             Transform fxRoot = new GameObject("Atmosphere_Particles").transform;
             fxRoot.SetParent(parent);
-            CreateNightMistParticles("NightRoad_FloatingMotes", fxRoot, new Vector3(0f, 2.2f, -2f), new Vector3(22f, 4.5f, 42f), maxCount: 90, startSize: 0.09f);
+            CreateRollingGroundMist(
+                "Road_LowRollingFog",
+                fxRoot,
+                new Vector3(0f, 0.70f, -8f),
+                new Vector3(32f, 1.4f, 66f),
+                maxParticles: 65,
+                rateOverTime: 5.5f,
+                minSize: 5.2f,
+                maxSize: 9.2f,
+                alpha: 0.11f,
+                driftVelocity: new Vector3(0.28f, 0.0f, 0.12f)
+            );
+            CreateRollingGroundMist(
+                "Forest_MidFogBanks",
+                fxRoot,
+                new Vector3(0f, 2.65f, -4f),
+                new Vector3(46f, 3.2f, 78f),
+                maxParticles: 45,
+                rateOverTime: 3.4f,
+                minSize: 8.0f,
+                maxSize: 13.0f,
+                alpha: 0.075f,
+                driftVelocity: new Vector3(0.20f, 0.02f, 0.09f)
+            );
+            CreateNightMistParticles("NightRoad_FloatingMotes", fxRoot, new Vector3(0f, 2.2f, -2f), new Vector3(22f, 4.5f, 42f), maxCount: 75, startSize: 0.08f);
             CreateLampMothSwarm("LampMoths_Inspection", fxRoot, new Vector3(2.55f, 5.2f, 0.4f));
             CreateLampMothSwarm("LampMoths_Queue", fxRoot, new Vector3(-2.55f, 5.2f, -10.5f));
+
+            // เปิด Static Batching ให้โครงสร้างฉากที่ไม่เคลื่อนที่ทั้งหมด เพื่อรวม Draw Calls หลายร้อยชิ้นให้เหลือน้อยที่สุดตอน Build
+            MarkSubtreeBatchingStatic(roadRoot);
+            MarkSubtreeBatchingStatic(curbsRoot);
+            MarkSubtreeBatchingStatic(villageArch);
+            MarkSubtreeBatchingStatic(villageHousesRoot);
+            MarkSubtreeBatchingStatic(treesRoot);
+        }
+
+        private static void MarkSubtreeBatchingStatic(Transform root)
+        {
+            if (root == null) return;
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.GetComponent<Light>() == null && t.GetComponent<ParticleSystem>() == null)
+                {
+                    GameObjectUtility.SetStaticEditorFlags(t.gameObject, StaticEditorFlags.BatchingStatic);
+                }
+            }
         }
 
         private static void CreateSampleDataAssets(
@@ -2148,14 +2399,17 @@ namespace NightStand.Editor
                     suspProp.InsertArrayElementAtIndex(i);
                     suspProp.GetArrayElementAtIndex(i).stringValue = suspiciousResps[i];
                 }
-                if (status == NPCStatus.Anomaly)
-                {
-                    AudioClip scare = AssetDatabase.LoadAssetAtPath<AudioClip>($"{GreyboxAudioSynthesizer.AudioOutputFolder}/SFX_JumpscareSting.wav");
-                    if (scare != null)
-                    {
-                        npcSO.FindProperty("suspiciousJumpscareClip").objectReferenceValue = scare;
-                    }
-                }
+                // ผูกเสียงหลอนเฉพาะเคสปีศาจโจ่งแจ้งบางส่วนเท่านั้น (ไม่ผูกให้ Impostor พูดหลอกหรือ Doppelganger เพื่อไม่ให้จับทางได้)
+                bool isOvertMonster =
+                    status == NPCStatus.Anomaly &&
+                    (key.IndexOf("Cult", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                     key.IndexOf("Mimic", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                     key.IndexOf("Skinwalker", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                     key.IndexOf("BioHazard", System.StringComparison.OrdinalIgnoreCase) >= 0);
+
+                npcSO.FindProperty("suspiciousJumpscareClip").objectReferenceValue = isOvertMonster
+                    ? AssetDatabase.LoadAssetAtPath<AudioClip>($"{GreyboxAudioSynthesizer.AudioOutputFolder}/SFX_JumpscareSting.wav")
+                    : null;
             }
             npcSO.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(npc);
@@ -2272,28 +2526,62 @@ namespace NightStand.Editor
 
             VehicleController vc = root.AddComponent<VehicleController>();
 
-            // Detailed Sculpted Body, Cabin, Bumpers, Mirrors, Trim & Interior Steering Wheel
-            GameObject chassis = CreateBox("Chassis", root.transform, new Vector3(0f, 0.54f, 0f), new Vector3(1.9f, 0.62f, 4.2f), matWhite, withCollider: false);
-            GameObject cabin = CreateBox("Cabin", root.transform, new Vector3(0f, 1.14f, -0.14f), new Vector3(1.64f, 0.58f, 2.15f), matWhite, withCollider: false);
-            GameObject hoodTrim = CreateBox("HoodSlope", root.transform, new Vector3(0f, 0.87f, 1.48f), new Vector3(1.76f, 0.07f, 1.12f), matWhite, withCollider: false);
-            CreateBox("FrontBumper", root.transform, new Vector3(0f, 0.30f, 2.08f), new Vector3(1.96f, 0.20f, 0.18f), matBlack, withCollider: false);
-            CreateBox("RearBumper", root.transform, new Vector3(0f, 0.30f, -2.08f), new Vector3(1.96f, 0.20f, 0.18f), matBlack, withCollider: false);
+            // Detailed Sculpted Body + Hollow Windowed Cabin (Distinct Long Sloped Front Hood vs Shorter Rear Trunk)
+            GameObject chassis = CreateBox("Chassis", root.transform, new Vector3(0f, 0.54f, 0f), new Vector3(1.9f, 0.62f, 4.24f), matWhite, withCollider: false);
+            GameObject hoodTrim = CreateBox("HoodSlope", root.transform, new Vector3(0f, 0.86f, 1.46f), new Vector3(1.78f, 0.08f, 1.18f), matWhite, withCollider: false);
+            hoodTrim.transform.localRotation = Quaternion.Euler(3.5f, 0f, 0f);
+            CreateBox("HoodWiperCowl", root.transform, new Vector3(0f, 0.865f, 0.88f), new Vector3(1.66f, 0.04f, 0.16f), matBlack, withCollider: false);
+
+            // Hollow Cabin Roof + A / B / C Pillars (Shifted slightly rearward so Front Hood is visibly longer than Rear Trunk)
+            GameObject cabinRoof = CreateBox("CabinRoof", root.transform, new Vector3(0f, 1.42f, -0.22f), new Vector3(1.56f, 0.07f, 1.84f), matWhite, withCollider: false);
+
+            GameObject pillarAL = CreateBox("Pillar_A_Left", root.transform, new Vector3(-0.76f, 1.13f, 0.80f), new Vector3(0.08f, 0.64f, 0.09f), matWhite, withCollider: false);
+            pillarAL.transform.localRotation = Quaternion.Euler(-27f, 0f, 0f);
+            GameObject pillarAR = CreateBox("Pillar_A_Right", root.transform, new Vector3(0.76f, 1.13f, 0.80f), new Vector3(0.08f, 0.64f, 0.09f), matWhite, withCollider: false);
+            pillarAR.transform.localRotation = Quaternion.Euler(-27f, 0f, 0f);
+
+            CreateBox("Pillar_B_Left", root.transform, new Vector3(-0.79f, 1.13f, -0.16f), new Vector3(0.07f, 0.56f, 0.11f), matBlack, withCollider: false);
+            CreateBox("Pillar_B_Right", root.transform, new Vector3(0.79f, 1.13f, -0.16f), new Vector3(0.07f, 0.56f, 0.11f), matBlack, withCollider: false);
+
+            GameObject pillarCL = CreateBox("Pillar_C_Left", root.transform, new Vector3(-0.76f, 1.13f, -1.18f), new Vector3(0.10f, 0.60f, 0.20f), matWhite, withCollider: false);
+            pillarCL.transform.localRotation = Quaternion.Euler(20f, 0f, 0f);
+            GameObject pillarCR = CreateBox("Pillar_C_Right", root.transform, new Vector3(0.76f, 1.13f, -1.18f), new Vector3(0.10f, 0.60f, 0.20f), matWhite, withCollider: false);
+            pillarCR.transform.localRotation = Quaternion.Euler(20f, 0f, 0f);
+
+            CreateBox("FrontBumper", root.transform, new Vector3(0f, 0.30f, 2.10f), new Vector3(1.96f, 0.20f, 0.18f), matBlack, withCollider: false);
+            CreateBox("RearBumper", root.transform, new Vector3(0f, 0.30f, -2.10f), new Vector3(1.96f, 0.20f, 0.18f), matBlack, withCollider: false);
             CreateBox("SideSkirt_L", root.transform, new Vector3(-0.96f, 0.26f, 0f), new Vector3(0.05f, 0.10f, 3.6f), matBlack, withCollider: false);
             CreateBox("SideSkirt_R", root.transform, new Vector3(0.96f, 0.26f, 0f), new Vector3(0.05f, 0.10f, 3.6f), matBlack, withCollider: false);
-            CreateBox("SideMirror_L", root.transform, new Vector3(-0.96f, 0.96f, 0.78f), new Vector3(0.22f, 0.11f, 0.14f), matBlack, withCollider: false);
-            CreateBox("SideMirror_R", root.transform, new Vector3(0.96f, 0.96f, 0.78f), new Vector3(0.22f, 0.11f, 0.14f), matBlack, withCollider: false);
-            CreateBox("RoofSharkFin", root.transform, new Vector3(0f, 1.47f, -0.88f), new Vector3(0.06f, 0.11f, 0.22f), matBlack, withCollider: false);
-            CreatePrimitiveChild("ExhaustPipe", PrimitiveType.Cylinder, root.transform, new Vector3(-0.58f, 0.21f, -2.14f), new Vector3(0.09f, 0.12f, 0.09f), matChrome);
+            CreateBox("SideMirror_L", root.transform, new Vector3(-0.96f, 0.96f, 0.72f), new Vector3(0.22f, 0.11f, 0.14f), matBlack, withCollider: false);
+            CreateBox("SideMirror_R", root.transform, new Vector3(0.96f, 0.96f, 0.72f), new Vector3(0.22f, 0.11f, 0.14f), matBlack, withCollider: false);
+            CreateBox("DoorHandle_FL", root.transform, new Vector3(-0.96f, 0.76f, 0.05f), new Vector3(0.03f, 0.04f, 0.15f), matChrome, withCollider: false);
+            CreateBox("DoorHandle_FR", root.transform, new Vector3(0.96f, 0.76f, 0.05f), new Vector3(0.03f, 0.04f, 0.15f), matChrome, withCollider: false);
+            CreateBox("DoorHandle_RL", root.transform, new Vector3(-0.96f, 0.76f, -0.82f), new Vector3(0.03f, 0.04f, 0.15f), matChrome, withCollider: false);
+            CreateBox("DoorHandle_RR", root.transform, new Vector3(0.96f, 0.76f, -0.82f), new Vector3(0.03f, 0.04f, 0.15f), matChrome, withCollider: false);
+            CreateBox("RoofSharkFin", root.transform, new Vector3(0f, 1.49f, -0.92f), new Vector3(0.06f, 0.11f, 0.22f), matBlack, withCollider: false);
+            CreatePrimitiveChild("ExhaustPipe", PrimitiveType.Cylinder, root.transform, new Vector3(-0.58f, 0.21f, -2.16f), new Vector3(0.09f, 0.12f, 0.09f), matChrome);
             root.transform.Find("ExhaustPipe").localRotation = Quaternion.Euler(90f, 0f, 0f);
 
-            // Transparent Windshields + Side Windows + Interior Dashboard & Steering Wheel
-            CreateBox("FrontWindshield", root.transform, new Vector3(0f, 1.15f, 0.95f), new Vector3(1.52f, 0.48f, 0.06f), matGlass, withCollider: false);
-            CreateBox("RearWindshield", root.transform, new Vector3(0f, 1.15f, -1.23f), new Vector3(1.52f, 0.48f, 0.06f), matGlass, withCollider: false);
-            CreateBox("InteriorDashboard", root.transform, new Vector3(0f, 0.88f, 0.72f), new Vector3(1.48f, 0.22f, 0.34f), matBlack, withCollider: false);
+            // Raked Front Windshield, Angled Rear Window & 4 Side Windows (Driver Front Window Half-Rolled Down!)
+            GameObject frontGlass = CreateBox("FrontWindshield", root.transform, new Vector3(0f, 1.13f, 0.81f), new Vector3(1.46f, 0.62f, 0.035f), matGlass, withCollider: false);
+            frontGlass.transform.localRotation = Quaternion.Euler(-27f, 0f, 0f);
+            GameObject rearGlass = CreateBox("RearWindshield", root.transform, new Vector3(0f, 1.13f, -1.19f), new Vector3(1.44f, 0.58f, 0.035f), matGlass, withCollider: false);
+            rearGlass.transform.localRotation = Quaternion.Euler(20f, 0f, 0f);
+
+            CreateBox("SideWindow_FrontDriver_HalfOpen", root.transform, new Vector3(-0.80f, 0.99f, 0.30f), new Vector3(0.025f, 0.26f, 0.80f), matGlass, withCollider: false);
+            CreateBox("SideWindow_FrontPassenger", root.transform, new Vector3(0.80f, 1.12f, 0.30f), new Vector3(0.025f, 0.52f, 0.80f), matGlass, withCollider: false);
+            CreateBox("SideWindow_RearLeft", root.transform, new Vector3(-0.80f, 1.12f, -0.66f), new Vector3(0.025f, 0.52f, 0.84f), matGlass, withCollider: false);
+            CreateBox("SideWindow_RearRight", root.transform, new Vector3(0.80f, 1.12f, -0.66f), new Vector3(0.025f, 0.52f, 0.84f), matGlass, withCollider: false);
+
+            // Interior Cabin Floor Mask, Seats, Dashboard & Steering Wheel (Visible through windows)
+            CreateBox("InteriorDashboard", root.transform, new Vector3(0f, 0.89f, 0.66f), new Vector3(1.48f, 0.22f, 0.32f), matBlack, withCollider: false);
+            CreateBox("FrontSeat_Driver", root.transform, new Vector3(-0.40f, 0.96f, 0.05f), new Vector3(0.46f, 0.44f, 0.14f), matBlack, withCollider: false);
+            CreateBox("FrontSeat_Passenger", root.transform, new Vector3(0.40f, 0.96f, 0.05f), new Vector3(0.46f, 0.44f, 0.14f), matBlack, withCollider: false);
+            CreateBox("RearSeatBench", root.transform, new Vector3(0f, 0.94f, -0.92f), new Vector3(1.38f, 0.40f, 0.22f), matBlack, withCollider: false);
             GameObject steerWheel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             steerWheel.name = "SteeringWheel";
             steerWheel.transform.SetParent(root.transform, false);
-            steerWheel.transform.localPosition = new Vector3(-0.4f, 0.98f, 0.56f);
+            steerWheel.transform.localPosition = new Vector3(-0.4f, 0.98f, 0.48f);
             steerWheel.transform.localRotation = Quaternion.Euler(68f, 0f, 0f);
             steerWheel.transform.localScale = new Vector3(0.28f, 0.02f, 0.28f);
             steerWheel.GetComponent<Renderer>().sharedMaterial = matBlack;
@@ -2353,8 +2641,8 @@ namespace NightStand.Editor
             // Openable Trunk Lid Pivot + Hidden Anomaly Cargo inside Trunk (Unlocked with Key)
             GameObject trunkLidPivot = new GameObject("TrunkLidPivot");
             trunkLidPivot.transform.SetParent(root.transform, false);
-            trunkLidPivot.transform.localPosition = new Vector3(0f, 0.89f, -1.28f);
-            CreateBox("TrunkLidMesh", trunkLidPivot.transform, new Vector3(0f, 0.02f, -0.41f), new Vector3(1.62f, 0.05f, 0.82f), matMetal, withCollider: false);
+            trunkLidPivot.transform.localPosition = new Vector3(0f, 0.86f, -1.26f);
+            GameObject trunkLidMesh = CreateBox("TrunkLidMesh", trunkLidPivot.transform, new Vector3(0f, 0.02f, -0.42f), new Vector3(1.66f, 0.05f, 0.84f), matWhite, withCollider: false);
 
             GameObject trunkAnomalyCargo = new GameObject("Trunk_HiddenAnomalyCargo");
             trunkAnomalyCargo.transform.SetParent(root.transform, false);
@@ -2366,23 +2654,25 @@ namespace NightStand.Editor
             GameObject clawMarks = CreateBox("Beast_ClawMarks", root.transform, new Vector3(-0.96f, 0.72f, 0.4f), new Vector3(0.05f, 0.28f, 1.1f), matRed, withCollider: false);
             clawMarks.SetActive(false);
 
-            // Normal Headlights (Emissive Warm Lenses + Real Forward SpotLight Beams)
+            // Normal Headlights (Emissive Warm Lenses + Real Forward SpotLight Beams matching Flashlight clarity)
             GameObject normalHeadlights = new GameObject("NormalHeadlights");
             normalHeadlights.transform.SetParent(root.transform, false);
-            CreateHeadlightUnit("HL_Warm_Left", normalHeadlights.transform, new Vector3(-0.65f, 0.6f, 2.11f), matHeadlightGlow, new Color(1f, 0.94f, 0.8f), 6.5f);
-            CreateHeadlightUnit("HL_Warm_Right", normalHeadlights.transform, new Vector3(0.65f, 0.6f, 2.11f), matHeadlightGlow, new Color(1f, 0.94f, 0.8f), 6.5f);
+            CreateHeadlightUnit("HL_Warm_Left", normalHeadlights.transform, new Vector3(-0.65f, 0.6f, 2.11f), matHeadlightGlow, new Color(1f, 0.95f, 0.84f), 18.0f);
+            CreateHeadlightUnit("HL_Warm_Right", normalHeadlights.transform, new Vector3(0.65f, 0.6f, 2.11f), matHeadlightGlow, new Color(1f, 0.95f, 0.84f), 18.0f);
 
             // Possessed / Red Headlights Anomaly (Emissive Crimson Lenses + Red SpotLight Beams)
             GameObject redHeadlights = new GameObject("RedHeadlights");
             redHeadlights.transform.SetParent(root.transform, false);
-            CreateHeadlightUnit("HL_Red_Left", redHeadlights.transform, new Vector3(-0.65f, 0.6f, 2.11f), matRedGlow, new Color(1f, 0.1f, 0.08f), 8.0f);
-            CreateHeadlightUnit("HL_Red_Right", redHeadlights.transform, new Vector3(0.65f, 0.6f, 2.11f), matRedGlow, new Color(1f, 0.1f, 0.08f), 8.0f);
+            CreateHeadlightUnit("HL_Red_Left", redHeadlights.transform, new Vector3(-0.65f, 0.6f, 2.11f), matRedGlow, new Color(1f, 0.12f, 0.08f), 20.0f);
+            CreateHeadlightUnit("HL_Red_Right", redHeadlights.transform, new Vector3(0.65f, 0.6f, 2.11f), matRedGlow, new Color(1f, 0.12f, 0.08f), 20.0f);
             redHeadlights.SetActive(false);
 
-            // Emissive Red Rear Taillights, White Reverse Lights & Front Bumper Grille Trim
-            CreateBox("FrontGrille", root.transform, new Vector3(0f, 0.6f, 2.105f), new Vector3(0.85f, 0.18f, 0.03f), matBlack, withCollider: false);
-            CreateBox("Taillight_Left", root.transform, new Vector3(-0.68f, 0.62f, -2.11f), new Vector3(0.34f, 0.14f, 0.04f), matRedGlow, withCollider: false);
-            CreateBox("Taillight_Right", root.transform, new Vector3(0.68f, 0.62f, -2.11f), new Vector3(0.34f, 0.14f, 0.04f), matRedGlow, withCollider: false);
+            // Emissive Red Rear Taillights, White Reverse Lights & Chrome Front Bumper Grille Trim
+            CreateBox("FrontGrille", root.transform, new Vector3(0f, 0.60f, 2.125f), new Vector3(0.88f, 0.19f, 0.03f), matBlack, withCollider: false);
+            CreateBox("FrontGrilleBar_Top", root.transform, new Vector3(0f, 0.64f, 2.138f), new Vector3(0.82f, 0.025f, 0.02f), matChrome, withCollider: false);
+            CreateBox("FrontGrilleBar_Mid", root.transform, new Vector3(0f, 0.58f, 2.138f), new Vector3(0.82f, 0.025f, 0.02f), matChrome, withCollider: false);
+            CreateBox("Taillight_Left", root.transform, new Vector3(-0.68f, 0.62f, -2.125f), new Vector3(0.34f, 0.14f, 0.04f), matRedGlow, withCollider: false);
+            CreateBox("Taillight_Right", root.transform, new Vector3(0.68f, 0.62f, -2.125f), new Vector3(0.34f, 0.14f, 0.04f), matRedGlow, withCollider: false);
 
             GameObject reverseLights = new GameObject("ReverseLights");
             reverseLights.transform.SetParent(root.transform, false);
@@ -2437,14 +2727,24 @@ namespace NightStand.Editor
 
             // Wire VehicleController references
             SerializedObject vcSO = new SerializedObject(vc);
+            Renderer[] paintedParts =
+            {
+                chassis.GetComponent<Renderer>(),
+                cabinRoof.GetComponent<Renderer>(),
+                hoodTrim.GetComponent<Renderer>(),
+                trunkLidMesh.GetComponent<Renderer>(),
+                pillarAL.GetComponent<Renderer>(),
+                pillarAR.GetComponent<Renderer>(),
+                pillarCL.GetComponent<Renderer>(),
+                pillarCR.GetComponent<Renderer>()
+            };
             SerializedProperty renderersProp = vcSO.FindProperty("bodyRenderers");
             renderersProp.ClearArray();
-            renderersProp.InsertArrayElementAtIndex(0);
-            renderersProp.GetArrayElementAtIndex(0).objectReferenceValue = chassis.GetComponent<Renderer>();
-            renderersProp.InsertArrayElementAtIndex(1);
-            renderersProp.GetArrayElementAtIndex(1).objectReferenceValue = cabin.GetComponent<Renderer>();
-            renderersProp.InsertArrayElementAtIndex(2);
-            renderersProp.GetArrayElementAtIndex(2).objectReferenceValue = hoodTrim.GetComponent<Renderer>();
+            for (int r = 0; r < paintedParts.Length; r++)
+            {
+                renderersProp.InsertArrayElementAtIndex(r);
+                renderersProp.GetArrayElementAtIndex(r).objectReferenceValue = paintedParts[r];
+            }
             vcSO.FindProperty("frontPlateText").objectReferenceValue = frontPlate;
             vcSO.FindProperty("rearPlateText").objectReferenceValue = rearPlate;
             vcSO.FindProperty("reverseLightsVisual").objectReferenceValue = reverseLights;
@@ -2525,29 +2825,48 @@ namespace NightStand.Editor
             docObj.transform.localScale = new Vector3(0.32f, 0.02f, 0.42f);
             docObj.GetComponent<Renderer>().sharedMaterial = matPaper;
 
+            // Uniform world-unit scale (0.08m) compensating for paper aspect (0.32 x 0.42) + strict padded margins
+            const float worldUnit = 0.08f;
+            Vector3 correctedTmpScale = new Vector3(worldUnit / 0.32f, worldUnit / 0.42f, 1f);
+            Vector2 paddedRectSize = new Vector2((0.32f - 0.052f) / worldUnit, (0.42f - 0.068f) / worldUnit);
+
             // Front Title Label (3D TMP on top surface)
             GameObject frontTxtObj = new GameObject("FrontLabel3D");
-            frontTxtObj.transform.SetParent(docObj.transform);
+            frontTxtObj.transform.SetParent(docObj.transform, false);
             frontTxtObj.transform.localPosition = new Vector3(0f, 0.55f, 0f);
             frontTxtObj.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            frontTxtObj.transform.localScale = new Vector3(0.25f, 0.25f, 1f);
+            frontTxtObj.transform.localScale = correctedTmpScale;
             TextMeshPro frontTmp = frontTxtObj.AddComponent<TextMeshPro>();
             frontTmp.text = isVehiclePass ? "ENTRY PASS" : (docData != null ? docData.DocumentTitle : "INTEL DISPATCH");
-            frontTmp.fontSize = 2.2f;
+            frontTmp.rectTransform.sizeDelta = paddedRectSize;
+            frontTmp.textWrappingMode = TextWrappingModes.Normal;
+            frontTmp.overflowMode = TextOverflowModes.Ellipsis;
+            frontTmp.enableAutoSizing = true;
+            frontTmp.fontSizeMin = 0.90f;
+            frontTmp.fontSizeMax = 1.60f;
+            frontTmp.fontStyle = FontStyles.Bold;
+            frontTmp.lineSpacing = 8f;
             frontTmp.alignment = TextAlignmentOptions.Center;
-            frontTmp.color = Color.black;
+            frontTmp.color = new Color(0.10f, 0.11f, 0.14f, 1f);
 
             // Back-Side Hidden Stamp / Clue (Visible when rotating 360° with F key!)
             GameObject backTxtObj = new GameObject("BackHiddenClue3D");
-            backTxtObj.transform.SetParent(docObj.transform);
+            backTxtObj.transform.SetParent(docObj.transform, false);
             backTxtObj.transform.localPosition = new Vector3(0f, -0.55f, 0f);
             backTxtObj.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
-            backTxtObj.transform.localScale = new Vector3(0.22f, 0.22f, 1f);
+            backTxtObj.transform.localScale = correctedTmpScale;
             TextMeshPro backTmp = backTxtObj.AddComponent<TextMeshPro>();
             backTmp.text = docData != null ? docData.HiddenBackClueText : "[BACK STAMP]\nROTATE 360° TO INSPECT";
-            backTmp.fontSize = 1.6f;
+            backTmp.rectTransform.sizeDelta = paddedRectSize;
+            backTmp.textWrappingMode = TextWrappingModes.Normal;
+            backTmp.overflowMode = TextOverflowModes.Ellipsis;
+            backTmp.enableAutoSizing = true;
+            backTmp.fontSizeMin = 0.72f;
+            backTmp.fontSizeMax = 1.24f;
+            backTmp.fontStyle = FontStyles.Bold;
+            backTmp.lineSpacing = 10f;
             backTmp.alignment = TextAlignmentOptions.Center;
-            backTmp.color = new Color(0.55f, 0.08f, 0.08f);
+            backTmp.color = new Color(0.46f, 0.08f, 0.08f, 1f);
 
             DocumentInteractable interactable = docObj.AddComponent<DocumentInteractable>();
             SerializedObject so = new SerializedObject(interactable);
@@ -2750,16 +3069,16 @@ namespace NightStand.Editor
                 new Vector2(2.5f, 0.4f)
             );
 
-            // Booth Interior Light + Ceiling Fixture
+            // Booth Interior Light (Clear comfortable interior illumination)
             CreateBox("Booth_CeilingLightFixture", booth, new Vector3(-4.6f, 2.94f, 0f), new Vector3(0.45f, 0.05f, 1.2f), matWarmLampGlow, withCollider: false);
             GameObject boothLightObj = new GameObject("Booth_InteriorLight");
             boothLightObj.transform.SetParent(booth);
             boothLightObj.transform.position = new Vector3(-4.6f, 2.75f, 0f);
             Light boothLight = boothLightObj.AddComponent<Light>();
             boothLight.type = LightType.Point;
-            boothLight.color = new Color(1f, 0.9f, 0.72f);
+            boothLight.color = new Color(0.96f, 0.88f, 0.74f);
             boothLight.intensity = 2.6f;
-            boothLight.range = 5.6f;
+            boothLight.range = 6.2f;
 
             // Interior Decorations: Wall CCTV Monitor & Notice Board (North Wall) + Desk Lamp
             CreateBox("Booth_CCTVMonitorFrame", booth, new Vector3(-4.55f, 1.78f, 1.94f), new Vector3(0.95f, 0.58f, 0.06f), matBlack, withCollider: false);
@@ -2826,7 +3145,7 @@ namespace NightStand.Editor
             GameObject idCardSlotVisual = CreateBox("Inserted_DummyIDCard", terminalBox.transform, new Vector3(0.56f, -0.2f, 0f), new Vector3(0.28f, 0.03f, 0.22f), matGreen, withCollider: false);
             idCardSlotVisual.SetActive(false);
 
-            GameObject termWaypoint = CreateGlowingWaypointVisual("Terminal_WaypointMarker", terminalBox.transform, new Vector3(0.55f, 0.95f, 0f), scaleMultiplier: 1.15f, spinAroundY: true);
+            GameObject termWaypoint = CreateGlowingWaypointVisual("Terminal_WaypointMarker", terminalBox.transform, new Vector3(0.55f, 0.95f, 0f), scaleMultiplier: 1.15f, spinAroundY: true, includePointLight: true);
 
             AudioSource termAudio = terminalBox.AddComponent<AudioSource>();
             termAudio.spatialBlend = 0.6f;
@@ -3024,7 +3343,7 @@ namespace NightStand.Editor
                 urpCam = camObj.AddComponent<UniversalAdditionalCameraData>();
             }
             urpCam.renderPostProcessing = true;
-            urpCam.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+            urpCam.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
             camObj.AddComponent<AudioListener>();
             camObj.AddComponent<CameraShake>();
 
@@ -3083,16 +3402,29 @@ namespace NightStand.Editor
             flashLightChild.transform.localRotation = Quaternion.identity;
             Light spot = flashLightChild.AddComponent<Light>();
             spot.type = LightType.Spot;
-            spot.intensity = 28f;
-            spot.range = 20f;
-            spot.spotAngle = 52f;
-            spot.color = new Color(1f, 0.96f, 0.85f);
+            spot.intensity = 23.4f;
+            spot.range = 24f;
+            spot.spotAngle = 58f;
+            spot.innerSpotAngle = 24f;
+            spot.color = new Color(0.93f, 0.97f, 1.0f);
+
+            // Volumetric Fog Light Shaft attached to Detective Flashlight
+            GameObject flashVolBeam = CreateVolumetricBeamChild(
+                "VolumetricBeam",
+                flashLightChild.transform,
+                Vector3.zero,
+                Quaternion.identity,
+                new Vector3(3.1f, 3.1f, 8.8f),
+                matVolumetricCool
+            );
 
             AudioSource flashAudio = flashObj.AddComponent<AudioSource>();
             FlashlightItem flashItem = flashObj.AddComponent<FlashlightItem>();
             WireEquipmentItemData(flashItem, flashlightData);
             SerializedObject flSO = new SerializedObject(flashItem);
             flSO.FindProperty("spotLight").objectReferenceValue = spot;
+            flSO.FindProperty("volumetricBeamTransform").objectReferenceValue = flashVolBeam.transform;
+            flSO.FindProperty("lensGlowRenderer").objectReferenceValue = flLens.GetComponent<Renderer>();
             flSO.FindProperty("audioSource").objectReferenceValue = flashAudio;
             flSO.FindProperty("toggleClip").objectReferenceValue = audioPack.flashlightClick;
             flSO.ApplyModifiedPropertiesWithoutUndo();
@@ -3180,6 +3512,8 @@ namespace NightStand.Editor
             SerializedObject eqSO = new SerializedObject(equipmentManager);
             eqSO.FindProperty("rightHandAnchor").objectReferenceValue = handAnchor.transform;
             eqSO.FindProperty("playerCamera").objectReferenceValue = camObj.transform;
+            eqSO.FindProperty("startingSlotIndex").intValue = -1;
+            eqSO.FindProperty("startEmptyHanded").boolValue = true;
             SerializedProperty slotsProp = eqSO.FindProperty("slots");
             slotsProp.ClearArray();
             AddEquipmentSlot(slotsProp, 0, "1: Flashlight", flashItem, true);
@@ -3352,8 +3686,8 @@ namespace NightStand.Editor
                 sTxt.raycastTarget = false;
             }
 
-            TMP_Text equipText = CreateTMP(canvasObj.transform, "ActiveEquipmentText", "Flashlight", new Vector2(0.5f, 0f), new Vector2(0f, 46f), new Vector2(760f, 32f), 20, TextAlignmentOptions.Center);
-            TMP_Text inspectHint = CreateTMP(canvasObj.transform, "InspectControlsHint", "[G] Flourish Inspect  |  [F] 360° Clue Inspect  |  [Q] Put Down Doc", new Vector2(0.5f, 0f), new Vector2(0f, 18f), new Vector2(760f, 26f), 15, TextAlignmentOptions.Center);
+            TMP_Text equipText = CreateTMP(canvasObj.transform, "ActiveEquipmentText", "Empty Hands", new Vector2(0.5f, 0f), new Vector2(0f, 46f), new Vector2(760f, 32f), 20, TextAlignmentOptions.Center);
+            TMP_Text inspectHint = CreateTMP(canvasObj.transform, "InspectControlsHint", "[1-3 / 0] Equip or Empty Hands  |  [G] Flourish  |  [F] 360° Inspect  |  [Q] Put Down Doc", new Vector2(0.5f, 0f), new Vector2(0f, 18f), new Vector2(820f, 26f), 15, TextAlignmentOptions.Center);
             inspectHint.color = new Color(0.75f, 0.82f, 0.90f, 0.9f);
             EquipmentSlotUI equipUI = canvasObj.AddComponent<EquipmentSlotUI>();
             SerializedObject eqUiSO = new SerializedObject(equipUI);
@@ -3574,7 +3908,7 @@ namespace NightStand.Editor
             UniversalAdditionalCameraData titleUrpCam = titleCamObj.GetComponent<UniversalAdditionalCameraData>()
                                                         ?? titleCamObj.AddComponent<UniversalAdditionalCameraData>();
             titleUrpCam.renderPostProcessing = true;
-            titleUrpCam.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+            titleUrpCam.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
 
             GameObject titleScreenRoot = CreateFullScreenOverlay(canvasObj.transform, "TitleScreenPanel", new Color(0.01f, 0.015f, 0.03f, 0.24f));
 
@@ -3770,7 +4104,8 @@ namespace NightStand.Editor
             Transform parent,
             Vector3 localPos,
             float scaleMultiplier,
-            bool spinAroundY)
+            bool spinAroundY,
+            bool includePointLight = false)
         {
             GameObject root = new GameObject(name);
             root.transform.SetParent(parent, false);
@@ -3794,14 +4129,17 @@ namespace NightStand.Editor
             GameObject core = CreateBox("InnerDiamond", frameHolder.transform, Vector3.zero, new Vector3(0.09f, 0.09f, 0.09f), matWaypoint, withCollider: false);
             core.transform.localRotation = Quaternion.Euler(0f, 45f, 0f);
 
-            // ไฟ Point Light สีเหลืองทองส่องสว่างรอบจุด Waypoint
-            GameObject lightObj = new GameObject("WaypointLight");
-            lightObj.transform.SetParent(root.transform, false);
-            Light wpLight = lightObj.AddComponent<Light>();
-            wpLight.type = LightType.Point;
-            wpLight.color = new Color(1f, 0.85f, 0.15f);
-            wpLight.intensity = 2.8f;
-            wpLight.range = 2.6f;
+            // เปิด PointLight เฉพาะจุดสำคัญในป้อม (เช่น Terminal) ไม่สร้างไฟซ้ำ 4 ดวงบนตัวรถเพื่อลดภาระ Per-Object Light Culling
+            if (includePointLight)
+            {
+                GameObject lightObj = new GameObject("WaypointLight");
+                lightObj.transform.SetParent(root.transform, false);
+                Light wpLight = lightObj.AddComponent<Light>();
+                wpLight.type = LightType.Point;
+                wpLight.color = new Color(1f, 0.85f, 0.15f);
+                wpLight.intensity = 2.4f;
+                wpLight.range = 2.4f;
+            }
 
             // เอฟเฟกต์ลอยขึ้น-ลงและหมุนเบาๆ
             WaypointBeaconEffect beacon = root.AddComponent<WaypointBeaconEffect>();
@@ -3850,12 +4188,22 @@ namespace NightStand.Editor
 
             Light spot = spotObj.AddComponent<Light>();
             spot.type = LightType.Spot;
-            spot.color = new Color(1f, 0.80f, 0.52f);
+            spot.color = new Color(0.97f, 0.88f, 0.72f);
             spot.intensity = spotIntensity * StreetLampBrightnessMultiplier;
-            spot.range = spotRange + 5f;
-            spot.spotAngle = 92f;
-            spot.innerSpotAngle = 46f;
+            spot.range = spotRange + 6.5f;
+            spot.spotAngle = 98f;
+            spot.innerSpotAngle = 50f;
             spot.shadows = castShadows ? LightShadows.Soft : LightShadows.None;
+
+            // ม่านลำแสงสลัวทอดตัวลงมาจากโคมเสาไฟถนนในสายหมอกยามดึก
+            CreateVolumetricBeamChild(
+                "LampVolumetricShaft",
+                spotObj.transform,
+                new Vector3(0f, 0f, 0.05f),
+                Quaternion.identity,
+                new Vector3(5.2f, 5.2f, 5.7f),
+                matVolumetricWarm
+            );
 
             if (enableHorrorFlicker)
             {
@@ -3899,6 +4247,75 @@ namespace NightStand.Editor
             CreateBox("Window_GroundR", house.transform, new Vector3(1.8f, 1.55f, -2.82f), new Vector3(1.1f, 1.1f, 0.05f), matBlack, withCollider: false);
             CreateBox("Window_UpperL", house.transform, new Vector3(-1.55f, 3.75f, -2.82f), new Vector3(1.1f, 1.0f, 0.05f), litUpperWindow ? matWarmLampGlow : matBlack, withCollider: false);
             CreateBox("Window_UpperR", house.transform, new Vector3(1.55f, 3.75f, -2.82f), new Vector3(1.1f, 1.0f, 0.05f), matWarmLampGlow, withCollider: false);
+        }
+
+        private static void CreateRollingGroundMist(
+            string name,
+            Transform parent,
+            Vector3 pos,
+            Vector3 boxScale,
+            int maxParticles,
+            float rateOverTime,
+            float minSize,
+            float maxSize,
+            float alpha,
+            Vector3 driftVelocity)
+        {
+            GameObject obj = new GameObject(name);
+            obj.transform.SetParent(parent, false);
+            obj.transform.localPosition = pos;
+
+            ParticleSystem ps = obj.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.loop = true;
+            main.prewarm = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(11f, 18f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.08f, 0.24f);
+            main.startSize = new ParticleSystem.MinMaxCurve(minSize, maxSize);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.startColor = new Color(0.74f, 0.85f, 0.96f, alpha);
+            main.maxParticles = maxParticles;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+
+            var emission = ps.emission;
+            emission.rateOverTime = rateOverTime;
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = boxScale;
+
+            var velOverLife = ps.velocityOverLifetime;
+            velOverLife.enabled = true;
+            velOverLife.space = ParticleSystemSimulationSpace.World;
+            velOverLife.x = new ParticleSystem.MinMaxCurve(driftVelocity.x * 0.6f, driftVelocity.x * 1.4f);
+            velOverLife.y = new ParticleSystem.MinMaxCurve(-0.02f, driftVelocity.y + 0.03f);
+            velOverLife.z = new ParticleSystem.MinMaxCurve(driftVelocity.z * 0.5f, driftVelocity.z * 1.5f);
+
+            var rotOverLife = ps.rotationOverLifetime;
+            rotOverLife.enabled = true;
+            rotOverLife.z = new ParticleSystem.MinMaxCurve(-0.10f, 0.10f);
+
+            var colorOverLife = ps.colorOverLifetime;
+            colorOverLife.enabled = true;
+            Gradient grad = new Gradient();
+            grad.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[]
+                {
+                    new GradientAlphaKey(0f, 0f),
+                    new GradientAlphaKey(1f, 0.22f),
+                    new GradientAlphaKey(1f, 0.78f),
+                    new GradientAlphaKey(0f, 1f)
+                }
+            );
+            colorOverLife.color = new ParticleSystem.MinMaxGradient(grad);
+
+            var psRend = obj.GetComponent<ParticleSystemRenderer>();
+            if (psRend != null)
+            {
+                psRend.sharedMaterial = matRollingFogCloud != null ? matRollingFogCloud : matParticleSoftGlow;
+                psRend.maxParticleSize = 0.55f;
+            }
         }
 
         private static void CreateNightMistParticles(string name, Transform parent, Vector3 pos, Vector3 boxScale, int maxCount, float startSize)
@@ -4143,10 +4560,21 @@ namespace NightStand.Editor
             spot.type = LightType.Spot;
             spot.color = beamColor;
             spot.intensity = intensity;
-            spot.range = 16.5f;
-            spot.spotAngle = 48f;
-            spot.innerSpotAngle = 22f;
+            spot.range = 18.0f;
+            spot.spotAngle = 46f;
+            spot.innerSpotAngle = 15f;
             spot.shadows = LightShadows.None;
+
+            // ลำแสงไฟหน้ารถพุ่งแหวกหมอกเข้ามาแต่ไกล (สีขาวนวลสำหรับรถปกติ / สีแดงหลอนสำหรับรถสิงสู่)
+            bool isRedBeam = beamColor.r > 0.85f && beamColor.g < 0.3f;
+            CreateVolumetricBeamChild(
+                "HeadlightVolumetricBeam",
+                beamObj.transform,
+                new Vector3(0f, 0f, 0.04f),
+                Quaternion.identity,
+                new Vector3(2.9f, 2.3f, 7.6f),
+                isRedBeam ? matVolumetricRed : matVolumetricWarm
+            );
         }
 
         private static void CreateWorldSignText(

@@ -34,4 +34,4 @@ MonoBehaviour:
   - '*Ear-splitting static screech*'
   - '*Radio whispers your exact breathing rhythm back to you*'
   - '*DEAD CHANNEL VOICE: DO NOT LEAVE THE BOOTH ALONE AT 03:33 AM*'
-  suspiciousJumpscareClip: {fileID: 8300000, guid: 6212d3b71ddaf6a408e051fc5045eab2, type: 3}
+  suspiciousJumpscareClip: {fileID: 0}

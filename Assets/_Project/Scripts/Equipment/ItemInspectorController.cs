@@ -187,7 +187,7 @@ namespace NightStand.Equipment
 
             if (inspectHintText != null)
             {
-                inspectHintText.text = "[G] Flourish Inspect | [F] 360° Clue Inspect | [Q] Put Down Doc";
+                inspectHintText.text = "[1-3 / 0] Equip or Empty Hands  |  [G] Flourish  |  [F] 360° Inspect  |  [Q] Put Down Doc";
             }
         }
 

@@ -267,15 +267,20 @@ namespace NightStand.UI
             visitedNodeIds.Add(currentSuspicionChainNode.NodeId);
             DisplayNode(currentSuspicionChainNode, recordPrevious: true);
 
-            if (pressCount >= 2 && currentNpc != null && currentNpc.SuspiciousJumpscareClip != null)
+            // ลด Jumpscare ตอนกดคาดคั้นลงอย่างมาก (เกิดเฉพาะขั้นที่ 3 ครั้งเดียว และมีโอกาสสุ่มเพียง 22% กับเคสที่มีคลิปหลอนเท่านั้น)
+            // เพื่อป้องกันไม่ให้ผู้เล่นกดปุ่ม 4 รัวๆ เพื่อเช็ก Jumpscare แทนการอ่านจับผิดบทสนทนาจริง
+            if (pressCount == 3 &&
+                currentNpc != null &&
+                currentNpc.SuspiciousJumpscareClip != null &&
+                UnityEngine.Random.value < 0.22f)
             {
                 if (JumpscareManager.Instance != null)
                 {
-                    JumpscareManager.Instance.TriggerJumpscare(currentNpc.SuspiciousJumpscareClip);
+                    JumpscareManager.Instance.TriggerJumpscare(currentNpc.SuspiciousJumpscareClip, 0.20f, 0.028f);
                 }
                 else if (audioSource != null)
                 {
-                    audioSource.PlayOneShot(currentNpc.SuspiciousJumpscareClip);
+                    audioSource.PlayOneShot(currentNpc.SuspiciousJumpscareClip, 0.45f);
                 }
             }
         }

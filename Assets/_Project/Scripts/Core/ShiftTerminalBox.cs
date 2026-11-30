@@ -1,4 +1,6 @@
 using NightStand.Data;
+using NightStand.Equipment;
+using NightStand.Items;
 using UnityEngine;
 
 namespace NightStand.Core
@@ -236,11 +238,30 @@ namespace NightStand.Core
                 PlayClip(questPrintClip);
                 aiPartnerManager.AcceptPendingQuestFromTerminal();
                 RefreshWaypointVisibility();
+                return;
             }
-            else
+
+            // 7. Return / Archive Held Completed Side Quest Document into Terminal (Fallback)
+            EquipmentManager eq = interactor != null
+                ? interactor.GetComponentInChildren<EquipmentManager>()
+                : FindFirstObjectByType<EquipmentManager>();
+            if (eq != null && eq.HeldDocument != null && eq.HeldDocument.IsSideQuestDocument)
             {
-                aiPartnerManager?.ShowSystemNotice("No new dispatches waiting at the Terminal.");
+                DocumentDataSO heldData = eq.HeldDocument.DocumentData;
+                bool isCleared = heldData != null &&
+                                 !string.IsNullOrEmpty(heldData.LinkedQuestId) &&
+                                 aiPartnerManager != null &&
+                                 aiPartnerManager.IsQuestCompleted(heldData.LinkedQuestId);
+                if (isCleared)
+                {
+                    PlayClip(cardInsertClip);
+                    eq.DiscardHeldSideQuestDocument();
+                    aiPartnerManager?.ShowSystemNotice("Completed Side Quest dispatch returned and archived in the Terminal.");
+                    return;
+                }
             }
+
+            aiPartnerManager?.ShowSystemNotice("No new dispatches waiting at the Terminal.");
         }
 
         public void RefreshWaypointVisibility()
@@ -256,7 +277,11 @@ namespace NightStand.Core
                                     ClockState == TerminalClockState.WaitingToRetrieveClockOutCard;
             bool hasPendingQuest = aiPartnerManager != null &&
                                    (aiPartnerManager.HasPendingTerminalQuest || aiPartnerManager.HasPendingReprintWarningAtTerminal);
-            waypointMarker.SetActive(needClockInOrOut || hasPendingQuest);
+            bool shouldShow = needClockInOrOut || hasPendingQuest;
+            if (waypointMarker.activeSelf != shouldShow)
+            {
+                waypointMarker.SetActive(shouldShow);
+            }
         }
 
         private void PlayClip(AudioClip clip)

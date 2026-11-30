@@ -11,6 +11,7 @@ namespace NightStand.UI
     /// หน้าจอเริ่มเกม (Title Screen) แบบ Live 3D Background ส่องด่านตรวจยามค่ำคืน
     /// รองรับปุ่ม Start Night Shift (ตัดจอดำเข้าสู่ตัวผู้เล่นเวลา 17:30 น.), How to Play Manual, Settings และ Quit Game
     /// </summary>
+    [DefaultExecutionOrder(-100)]
     public class MainMenuUI : MonoBehaviour
     {
         public static MainMenuUI Instance { get; private set; }
@@ -56,6 +57,7 @@ namespace NightStand.UI
             }
 
             Instance = this;
+            IsTitleActive = !TimeWaveManager.SkipTitleScreenOnce;
 
             if (playerController == null) playerController = FindFirstObjectByType<FirstPersonController>();
             if (timeWaveManager == null) timeWaveManager = FindFirstObjectByType<TimeWaveManager>();
@@ -113,6 +115,17 @@ namespace NightStand.UI
                 return;
             }
 
+            // บังคับปลดล็อกและแสดงเคอร์เซอร์เมาส์ตลอดเวลาที่อยู่หน้าเริ่มเกม (กันลำดับ Start() หรือการคลิกโฟกัสหน้าต่าง Game View ซ่อนเมาส์)
+            if (playerController != null && playerController.IsGameplayInputEnabled)
+            {
+                playerController.SetGameplayInputEnabled(false);
+            }
+            if (Cursor.lockState != CursorLockMode.None || !Cursor.visible)
+            {
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+            }
+
             // ซ่อนเมนูซ้ายชั่วคราวเมื่อหน้าต่าง Settings เปิดอยู่ เพื่อไม่ให้ซ้อนทับกัน
             bool settingsOpen = settingsMenuUI != null && settingsMenuUI.IsOpen;
             if (leftMenuColumn != null && leftMenuColumn.activeSelf == settingsOpen)
@@ -148,6 +161,7 @@ namespace NightStand.UI
             if (manualPanelRoot != null) manualPanelRoot.SetActive(false);
 
             SetGameplayHudVisible(false);
+            FindFirstObjectByType<AIPartnerUI>()?.HideBannerImmediate();
 
             if (playerMainCamera != null) playerMainCamera.enabled = false;
             if (titleCamera != null)
@@ -165,7 +179,14 @@ namespace NightStand.UI
             {
                 playerController.SetGameplayInputEnabled(false);
             }
-            else
+
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (hasFocus && IsTitleActive && !isTransitioningToShift)
             {
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
@@ -188,6 +209,11 @@ namespace NightStand.UI
             if (timeWaveManager != null)
             {
                 timeWaveManager.EnterPreShiftState();
+            }
+
+            if (aiPartnerManager != null)
+            {
+                aiPartnerManager.NotifyEnteredPreShiftFromMenu();
             }
 
             if (playerController != null)
@@ -240,7 +266,7 @@ namespace NightStand.UI
 
             if (aiPartnerManager != null)
             {
-                aiPartnerManager.ShowSystemNotice("Arrived at 17:30 (30 mins before shift). Wait for 18:00, then insert your ID Card at the Terminal Box to Clock In.");
+                aiPartnerManager.NotifyEnteredPreShiftFromMenu();
             }
 
             if (playerController != null)

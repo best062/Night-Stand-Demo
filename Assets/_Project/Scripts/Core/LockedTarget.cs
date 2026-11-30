@@ -1,3 +1,4 @@
+using NightStand.UI;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -44,10 +45,11 @@ namespace NightStand.Core
             if (IsLocked)
             {
                 PlayClip(lockedClip);
-                Debug.Log($"[LockedTarget] {name} is locked. Equip Key and Left-Click to unlock.");
+                PlayerMonologueUI.Speak("It's locked tight. My Cabinet Key in Slot [2] should open this.", 3.6f);
                 return;
             }
 
+            PlayerMonologueUI.Speak("Already unlocked—nothing else hidden inside.", 3.0f);
             onInteractWhenUnlocked?.Invoke();
         }
 
@@ -61,13 +63,16 @@ namespace NightStand.Core
             if (!string.IsNullOrEmpty(requiredKeyId) && requiredKeyId != keyId)
             {
                 PlayClip(lockedClip);
-                Debug.Log($"[LockedTarget] Wrong key for {name}.");
+                PlayerMonologueUI.Speak("Hmm... this key doesn't fit that lock.", 3.2f);
                 return false;
             }
 
             IsLocked = false;
             PlayClip(unlockClip);
-            Debug.Log($"[LockedTarget] {name} unlocked!");
+            if (name.IndexOf("Cabinet", System.StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                PlayerMonologueUI.Speak("Cabinet lock clicked open! Let's see what's stored inside.", 3.6f);
+            }
             onUnlocked?.Invoke();
             return true;
         }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using NightStand.Core;
 using NightStand.Data;
 using NightStand.Items;
+using NightStand.UI;
 using TMPro;
 using UnityEngine;
 
@@ -116,6 +117,20 @@ namespace NightStand.Vehicle
         private Vector3 targetPosition;
         private Vector3 passStartPosition;
 
+        private static readonly HashSet<GameWave> wavesWithFirstCarMarkerShown = new HashSet<GameWave>();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticWaypointTracker()
+        {
+            wavesWithFirstCarMarkerShown.Clear();
+        }
+
+        public static void ResetWaveFirstCarMarkersForNewShift()
+        {
+            wavesWithFirstCarMarkerShown.Clear();
+        }
+
+        private readonly HashSet<GameWave> claimedFirstCarWavesOnThisVehicle = new HashSet<GameWave>();
         private float queueWaitElapsed;
         private float gateWaitElapsed;
         private float nextHonkThresholdSeconds;
@@ -193,6 +208,7 @@ namespace NightStand.Vehicle
             if (timeWaveManager != null)
             {
                 timeWaveManager.OnWaveChanged += HandleWaveChanged;
+                timeWaveManager.OnTimeUpdated += HandleTimeUpdated;
             }
         }
 
@@ -201,6 +217,7 @@ namespace NightStand.Vehicle
             if (timeWaveManager != null)
             {
                 timeWaveManager.OnWaveChanged -= HandleWaveChanged;
+                timeWaveManager.OnTimeUpdated -= HandleTimeUpdated;
             }
         }
 
@@ -599,6 +616,7 @@ namespace NightStand.Vehicle
             }
 
             DocumentInteractable.ActiveDeskVehiclePass?.SetPassOnDesk(true);
+            PlayerMonologueUI.Speak("Got their entry pass. Placed it on the booth desk to check against the Resident List.", 3.6f);
         }
 
         /// <summary>
@@ -613,6 +631,7 @@ namespace NightStand.Vehicle
 
             HasReturnedPassToDriver = true;
             DocumentInteractable.ActiveDeskVehiclePass?.SetPassOnDesk(false);
+            PlayerMonologueUI.Speak("Handed the pass back to the driver. Ready to hit Allow or Deny at the gate panel.", 3.6f);
         }
 
         /// <summary>
@@ -636,15 +655,13 @@ namespace NightStand.Vehicle
                 trunkAnomalyCargoVisual.SetActive(isTrunkAnomaly);
             }
 
-            if (isTrunkAnomaly)
+            // ไม่ขึ้นข้อความเฉลยว่าเป็น Anomaly บน HUD และสุ่มโอกาสเกิด Jumpscare เบาๆ เพียง 28% เพื่อให้ผู้เล่นต้องเดินชะโงกส่องดูในท้ายรถเอง
+            if (isTrunkAnomaly && UnityEngine.Random.value < 0.28f)
             {
-                JumpscareManager.Instance?.TriggerJumpscare();
-                AIPartnerManager.Instance?.ShowSystemNotice("[ANOMALY DETECTED] Something horrific is hidden inside the trunk! Use the Eliminator (Slot 3)!");
+                JumpscareManager.Instance?.TriggerJumpscare(null, 0.22f, 0.032f);
             }
-            else
-            {
-                AIPartnerManager.Instance?.ShowSystemNotice("Trunk unlocked and inspected: Empty / Normal luggage.");
-            }
+
+            PlayerMonologueUI.Speak("Unlocked the trunk lid... let's step closer and see what's inside.", 3.8f);
         }
 
         /// <summary>
@@ -838,6 +855,15 @@ namespace NightStand.Vehicle
             }
         }
 
+        private void HandleTimeUpdated(int hour, int minute)
+        {
+            // ซ่อนกรอบ Waypoint พื้นฐานทันทีเมื่อพ้น 2 ชั่วโมงแรกของกะ (ครบ 20:00 น.)
+            if (CurrentState == VehicleState.WaitingAtGate && minute == 0 && hour == 20)
+            {
+                RefreshWaypoints(GetCurrentWave(), isVehicleWaiting: true);
+            }
+        }
+
         private void RefreshWaypoints(GameWave wave, bool isVehicleWaiting)
         {
             if (waypoints == null)
@@ -845,14 +871,35 @@ namespace NightStand.Vehicle
                 return;
             }
 
+            int currentHour = timeWaveManager != null ? timeWaveManager.CurrentHour : 18;
+            bool isFirstVehicleOfWave = false;
+
+            if (isVehicleWaiting)
+            {
+                if (claimedFirstCarWavesOnThisVehicle.Contains(wave))
+                {
+                    isFirstVehicleOfWave = true;
+                }
+                else if (!wavesWithFirstCarMarkerShown.Contains(wave))
+                {
+                    wavesWithFirstCarMarkerShown.Add(wave);
+                    claimedFirstCarWavesOnThisVehicle.Add(wave);
+                    isFirstVehicleOfWave = true;
+                }
+            }
+
             foreach (VehicleWaypoint wp in waypoints)
             {
                 if (wp != null)
                 {
-                    wp.UpdateVisibility(wave, isVehicleWaiting);
+                    wp.UpdateVisibility(wave, isVehicleWaiting, currentHour, isFirstVehicleOfWave);
                 }
             }
         }
+
+        private static readonly int BaseColorShaderId = Shader.PropertyToID("_BaseColor");
+        private static readonly int LegacyColorShaderId = Shader.PropertyToID("_Color");
+        private MaterialPropertyBlock bodyColorPropBlock;
 
         private void ApplyVisualData(VehicleDataSO data)
         {
@@ -863,11 +910,20 @@ namespace NightStand.Vehicle
 
             if (bodyRenderers != null)
             {
+                if (bodyColorPropBlock == null)
+                {
+                    bodyColorPropBlock = new MaterialPropertyBlock();
+                }
+
                 foreach (Renderer rend in bodyRenderers)
                 {
                     if (rend != null)
                     {
-                        rend.material.color = data.VehicleColor;
+                        // ใช้ MaterialPropertyBlock แทน rend.material.color เพื่อไม่ให้แตก Material Instance ใหม่รั่วในหน่วยความจำทุกคัน
+                        rend.GetPropertyBlock(bodyColorPropBlock);
+                        bodyColorPropBlock.SetColor(BaseColorShaderId, data.VehicleColor);
+                        bodyColorPropBlock.SetColor(LegacyColorShaderId, data.VehicleColor);
+                        rend.SetPropertyBlock(bodyColorPropBlock);
                     }
                 }
             }

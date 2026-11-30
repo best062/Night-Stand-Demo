@@ -57,6 +57,7 @@ namespace NightStand.Items
         {
             if (!IsUnlocked)
             {
+                PlayerMonologueUI.Speak("Heavy 4-digit safe... code digits must be stamped under my tools [F].", 3.6f);
                 if (SafeKeypadUI.Instance != null)
                 {
                     SafeKeypadUI.Instance.OpenKeypad(this);
@@ -69,10 +70,9 @@ namespace NightStand.Items
             }
 
             IsDoorOpen = !IsDoorOpen;
-            if (IsDoorOpen)
-            {
-                AIPartnerManager.Instance?.ShowSystemNotice("Safe Box opened. (Currently empty in Greybox Test Mode)");
-            }
+            PlayerMonologueUI.Speak(IsDoorOpen
+                ? "Safe door swung open... empty compartment for now."
+                : "Closed the safe door.", 3.2f);
         }
 
         public bool TrySubmitCode(string enteredCode)

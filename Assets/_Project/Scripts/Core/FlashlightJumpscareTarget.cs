@@ -16,10 +16,11 @@ namespace NightStand.Core
         [SerializeField] private float triggerDistance = 4.5f;
         [SerializeField, Range(5f, 60f)] private float beamHalfAngle = 22f;
 
-        [Header("Jumpscare")]
+        [Header("Jumpscare (Rare & Subtle - Stowaway Only)")]
         [SerializeField] private AudioClip scareClip;
-        [SerializeField] private float shakeDuration = 0.45f;
-        [SerializeField] private float shakeIntensity = 0.08f;
+        [SerializeField] private float shakeDuration = 0.24f;
+        [SerializeField] private float shakeIntensity = 0.032f;
+        [SerializeField, Range(0f, 1f)] private float triggerProbability = 0.35f;
 
         private VehicleController vehicleController;
         private TimeWaveManager timeWaveManager;
@@ -46,9 +47,21 @@ namespace NightStand.Core
                     return;
                 }
 
-                if (onlyWhenAnomalyVehicle && (vehicleController.VehicleData == null || !vehicleController.VehicleData.IsAnomalyVehicle))
+                if (onlyWhenAnomalyVehicle)
                 {
-                    return;
+                    if (vehicleController.VehicleData == null || !vehicleController.VehicleData.IsAnomalyVehicle)
+                    {
+                        return;
+                    }
+
+                    // ทำงานเฉพาะรถที่มีร่างซ่อนเบาะหลัง (Stowaway) จริงๆ เท่านั้น ไม่ให้ส่องเบาะหลังเช็ก Anomaly ทุกคันได้ฟรี
+                    AnomalyDataSO effAnom = vehicleController.VehicleData.EffectiveAnomalyData;
+                    string anomName = effAnom != null ? effAnom.AnomalyName : string.Empty;
+                    if (string.IsNullOrEmpty(anomName) ||
+                        anomName.IndexOf("Stowaway", System.StringComparison.OrdinalIgnoreCase) < 0)
+                    {
+                        return;
+                    }
                 }
             }
 
@@ -84,7 +97,10 @@ namespace NightStand.Core
             if (angle <= beamHalfAngle)
             {
                 hasTriggered = true;
-                JumpscareManager.Instance.TriggerJumpscare(scareClip, shakeDuration, shakeIntensity);
+                if (Random.value <= triggerProbability)
+                {
+                    JumpscareManager.Instance.TriggerJumpscare(scareClip, shakeDuration, shakeIntensity);
+                }
             }
         }
     }

@@ -1,6 +1,7 @@
 using System.Collections;
 using NightStand.Core;
 using NightStand.Data;
+using NightStand.UI;
 using UnityEngine;
 
 namespace NightStand.Vehicle
@@ -117,6 +118,7 @@ namespace NightStand.Vehicle
                 StopCoroutine(openSequenceCoroutine);
             }
 
+            PlayerMonologueUI.Speak("Everything checks out. Raising the barrier—you're clear to enter.", 3.4f);
             openSequenceCoroutine = StartCoroutine(OpenBarrierThenPassVehicleRoutine(vehicle));
         }
 
@@ -207,6 +209,7 @@ namespace NightStand.Vehicle
 
             isGatePinnedOpen = false;
             isBarrierOpen = false;
+            PlayerMonologueUI.Speak("Entry denied. Reverse and turn back onto the main road.", 3.6f);
             vehicle.DenyEntry(returnPoint, reverseStopPoint, turnaroundLoopPoints);
         }
 
@@ -217,12 +220,11 @@ namespace NightStand.Vehicle
                 return true;
             }
 
-            string msg = !vehicle.HasDriverHandedPass
-                ? "Take the driver's entry pass at the window first!"
-                : "Return the entry pass to the driver before opening/closing the gate!";
+            string spoken = !vehicle.HasDriverHandedPass
+                ? "Hold on—I haven't even taken the driver's entry pass at the window yet."
+                : "Wait—their entry pass is still on my desk. Better return it to the driver first.";
 
-            Debug.Log($"[GateController] {msg}");
-            AIPartnerManager.Instance?.ShowSystemNotice(msg);
+            PlayerMonologueUI.Speak(spoken, 3.8f);
             return false;
         }
 

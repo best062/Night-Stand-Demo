@@ -31,6 +31,8 @@ namespace NightStand.Editor
             public Texture2D grassNormal;
 
             public Texture2D softGlowParticle;
+            public Texture2D volumetricBeam;
+            public Texture2D fogCloudPuff;
         }
 
         public static GeneratedTexturePack GenerateAllTextures(bool forceRegenerate = false)
@@ -121,8 +123,10 @@ namespace NightStand.Editor
                 normalStrength: 2.0f
             );
 
-            // 6. Soft Radial Glow Particle Texture
+            // 6. Soft Radial Glow Particle, 7. Volumetric Light Beam & 8. Billowing FBM Fog Cloud Puff
             createdAny |= WriteParticleSpriteIfMissing("T_SoftGlowParticle.png", 64, forceRegenerate);
+            createdAny |= WriteVolumetricBeamIfMissing("T_VolumetricBeam.png", 128, forceRegenerate);
+            createdAny |= WriteFogCloudPuffIfMissing("T_FogCloudPuff.png", 128, forceRegenerate);
 
             if (createdAny)
             {
@@ -140,6 +144,8 @@ namespace NightStand.Editor
             ConfigureImporter($"{TextureOutputFolder}/T_NightGrass_Albedo.png", isNormal: false, sRGB: true);
             ConfigureImporter($"{TextureOutputFolder}/T_NightGrass_Normal.png", isNormal: true, sRGB: false);
             ConfigureParticleImporter($"{TextureOutputFolder}/T_SoftGlowParticle.png");
+            ConfigureParticleImporter($"{TextureOutputFolder}/T_VolumetricBeam.png");
+            ConfigureParticleImporter($"{TextureOutputFolder}/T_FogCloudPuff.png");
 
             return new GeneratedTexturePack
             {
@@ -153,7 +159,9 @@ namespace NightStand.Editor
                 metalNormal = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TextureOutputFolder}/T_BrushedMetal_Normal.png"),
                 grassAlbedoSmooth = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TextureOutputFolder}/T_NightGrass_Albedo.png"),
                 grassNormal = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TextureOutputFolder}/T_NightGrass_Normal.png"),
-                softGlowParticle = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TextureOutputFolder}/T_SoftGlowParticle.png")
+                softGlowParticle = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TextureOutputFolder}/T_SoftGlowParticle.png"),
+                volumetricBeam = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TextureOutputFolder}/T_VolumetricBeam.png"),
+                fogCloudPuff = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TextureOutputFolder}/T_FogCloudPuff.png")
             };
         }
 
@@ -234,6 +242,84 @@ namespace NightStand.Editor
                     float dy = (y - half) / half;
                     float dist = Mathf.Sqrt(dx * dx + dy * dy);
                     float alpha = Mathf.Pow(Mathf.Clamp01(1f - dist), 2.4f);
+                    pixels[y * size + x] = new Color(1f, 1f, 1f, alpha);
+                }
+            }
+
+            SaveTexturePng(fullPath, size, pixels, linear: false);
+            AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceUpdate);
+            return true;
+        }
+
+        /// <summary>
+        /// สังเคราะห์กลุ่มควันหมอก FBM ขอบฟุ้งนุ่ม (T_FogCloudPuff.png) สำหรับสร้างมวลหมอกลอยผ่านถนนและแนวป่าสน
+        /// </summary>
+        private static bool WriteFogCloudPuffIfMissing(string fileName, int size, bool force)
+        {
+            string assetPath = $"{TextureOutputFolder}/{fileName}";
+            string fullPath = Path.GetFullPath(assetPath);
+            if (!force && File.Exists(fullPath))
+            {
+                return false;
+            }
+
+            Color[] pixels = new Color[size * size];
+            float half = (size - 1) * 0.5f;
+
+            for (int y = 0; y < size; y++)
+            {
+                float v = y / (float)(size - 1);
+                for (int x = 0; x < size; x++)
+                {
+                    float u = x / (float)(size - 1);
+                    float dx = (x - half) / half;
+                    float dy = (y - half) / half;
+                    float dist = Mathf.Sqrt(dx * dx + dy * dy);
+
+                    // Radial Gaussian mask so outer borders always reach 0.0 alpha cleanly
+                    float radialMask = Mathf.Pow(Mathf.Clamp01(1f - dist), 1.85f);
+
+                    // Multi-octave billowing cloud noise
+                    float n1 = TileFbm(u, v, 3, 3, 211);
+                    float n2 = TileFbm(u + 0.37f, v + 0.19f, 7, 7, 277);
+                    float cloudBody = Mathf.Clamp01(0.42f + n1 * 0.45f + n2 * 0.25f);
+
+                    float alpha = Mathf.Clamp01(radialMask * cloudBody);
+                    pixels[y * size + x] = new Color(0.88f, 0.94f, 1.0f, alpha);
+                }
+            }
+
+            SaveTexturePng(fullPath, size, pixels, linear: false);
+            AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceUpdate);
+            return true;
+        }
+
+        /// <summary>
+        /// สังเคราะห์กราเดียนต์ลำแสงพุ่งผ่านหมอก (v = 0 โคนไฟนุ่ม -> พุ่งเข้มช่วงต้น -> จางหายเป็นหมอกที่ปลาย v = 1 พร้อมคลื่นฝุ่นจางๆ)
+        /// </summary>
+        private static bool WriteVolumetricBeamIfMissing(string fileName, int size, bool force)
+        {
+            string assetPath = $"{TextureOutputFolder}/{fileName}";
+            string fullPath = Path.GetFullPath(assetPath);
+            if (!force && File.Exists(fullPath))
+            {
+                return false;
+            }
+
+            Color[] pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                float v = y / (float)(size - 1); // 0 = near lens, 1 = far beam tip
+                float nearFade = SmoothStep(0.0f, 0.09f, v);
+                float farFade = Mathf.Pow(Mathf.Clamp01(1f - v), 2.35f);
+                float lengthAlpha = nearFade * farFade;
+
+                for (int x = 0; x < size; x++)
+                {
+                    float u = x / (float)(size - 1);
+                    // Subtle vertical dust streak modulation so the beam looks misty in air
+                    float streak = 0.86f + 0.14f * Mathf.Sin(u * Mathf.PI * 6f) * Mathf.Cos(v * Mathf.PI * 3f);
+                    float alpha = Mathf.Clamp01(lengthAlpha * streak);
                     pixels[y * size + x] = new Color(1f, 1f, 1f, alpha);
                 }
             }

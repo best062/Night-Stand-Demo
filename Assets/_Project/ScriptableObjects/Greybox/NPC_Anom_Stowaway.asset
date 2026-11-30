@@ -36,4 +36,4 @@ MonoBehaviour:
   - There's nobody crouching behind my seat! Don't shine your flashlight back there!
   - "He told me if the guard sees him, he'll snap both our necks\u2014PLEASE!"
   - '*Raspy whisper from back seat* TOO LATE, HE SAW ME!!'
-  suspiciousJumpscareClip: {fileID: 8300000, guid: 6212d3b71ddaf6a408e051fc5045eab2, type: 3}
+  suspiciousJumpscareClip: {fileID: 0}

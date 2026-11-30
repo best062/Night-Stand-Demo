@@ -101,14 +101,17 @@ namespace NightStand.UI
 
             panelRoot.SetActive(open);
 
+            bool onTitleScreen = MainMenuUI.Instance != null && MainMenuUI.Instance.IsTitleActive;
+            bool enableGameplay = !open && !onTitleScreen;
+
             if (playerController != null)
             {
-                playerController.SetGameplayInputEnabled(!open);
+                playerController.SetGameplayInputEnabled(enableGameplay);
             }
             else
             {
-                Cursor.lockState = open ? CursorLockMode.None : CursorLockMode.Locked;
-                Cursor.visible = open;
+                Cursor.lockState = enableGameplay ? CursorLockMode.Locked : CursorLockMode.None;
+                Cursor.visible = !enableGameplay;
             }
 
             if (open)

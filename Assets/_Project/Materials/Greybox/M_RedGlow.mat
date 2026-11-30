@@ -15,7 +15,7 @@ Material:
   - _EMISSION
   m_InvalidKeywords: []
   m_LightmapFlags: 1
-  m_EnableInstancingVariants: 0
+  m_EnableInstancingVariants: 1
   m_DoubleSidedGI: 0
   m_CustomRenderQueue: -1
   stringTagMap:
@@ -121,7 +121,7 @@ Material:
     m_Colors:
     - _BaseColor: {r: 1, g: 0.14, b: 0.12, a: 1}
     - _Color: {r: 1, g: 0.13999996, b: 0.11999995, a: 1}
-    - _EmissionColor: {r: 3.2, g: 0.448, b: 0.384, a: 3.2}
+    - _EmissionColor: {r: 2.8, g: 0.392, b: 0.336, a: 2.8}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -1,5 +1,6 @@
 using NightStand.Core;
 using NightStand.Equipment;
+using NightStand.UI;
 using UnityEngine;
 
 namespace NightStand.Items
@@ -27,6 +28,7 @@ namespace NightStand.Items
             if (eqManager != null)
             {
                 eqManager.UnlockSlot(equipmentSlotIndex, equipImmediately);
+                PlayerMonologueUI.Speak($"Got the {itemDisplayName}. Better use this only when I'm 100% certain.", 3.8f);
             }
             else
             {

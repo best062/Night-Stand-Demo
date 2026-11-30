@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using NightStand.Data;
+using NightStand.Equipment;
 using UnityEngine;
 
 namespace NightStand.Items
@@ -110,6 +111,33 @@ namespace NightStand.Items
             }
 
             return activeSideQuestDocInstance;
+        }
+
+        /// <summary>
+        /// ลบเอกสาร Side Quest ออกจากโต๊ะหรือจากมือผู้เล่นทันทีเมื่อภารกิจ Side Quest เสร็จสิ้นแล้ว
+        /// </summary>
+        public void ClearActiveSideQuestDocument(EquipmentManager equipmentManager = null)
+        {
+            if (equipmentManager == null)
+            {
+                equipmentManager = FindFirstObjectByType<EquipmentManager>();
+            }
+
+            if (equipmentManager != null && equipmentManager.HeldDocument != null)
+            {
+                DocumentInteractable held = equipmentManager.HeldDocument;
+                if (held.IsSideQuestDocument ||
+                    (activeSideQuestDocInstance != null && held.gameObject == activeSideQuestDocInstance))
+                {
+                    equipmentManager.DiscardHeldSideQuestDocument();
+                }
+            }
+
+            if (activeSideQuestDocInstance != null)
+            {
+                Destroy(activeSideQuestDocInstance);
+                activeSideQuestDocInstance = null;
+            }
         }
     }
 }

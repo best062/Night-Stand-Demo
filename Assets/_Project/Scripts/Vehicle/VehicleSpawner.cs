@@ -75,6 +75,8 @@ namespace NightStand.Vehicle
 
         private void Awake()
         {
+            VehicleController.ResetWaveFirstCarMarkersForNewShift();
+
             if (timeWaveManager == null)
             {
                 timeWaveManager = FindFirstObjectByType<TimeWaveManager>();

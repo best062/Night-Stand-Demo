@@ -16,11 +16,13 @@ namespace NightStand.Core
         [SerializeField] private AudioSource audioSource;
         [SerializeField] private CanvasGroup horrorFlashCanvasGroup;
 
-        [Header("Default Jumpscare Settings")]
+        [Header("Default Jumpscare Settings (Subtle Atmospheric Tension)")]
         [SerializeField] private AudioClip defaultScareClip;
-        [SerializeField] private float defaultShakeDuration = 0.4f;
-        [SerializeField] private float defaultShakeIntensity = 0.08f;
-        [SerializeField] private float flashFadeDuration = 0.35f;
+        [SerializeField] private float defaultShakeDuration = 0.24f;
+        [SerializeField] private float defaultShakeIntensity = 0.035f;
+        [SerializeField] private float flashFadeDuration = 0.26f;
+        [SerializeField, Range(0.05f, 0.6f)] private float maxFlashAlpha = 0.16f;
+        [SerializeField, Range(0.1f, 1f)] private float scareVolumeScale = 0.52f;
 
         private Coroutine flashCoroutine;
 
@@ -51,7 +53,7 @@ namespace NightStand.Core
             AudioClip clipToPlay = customClip != null ? customClip : defaultScareClip;
             if (audioSource != null && clipToPlay != null)
             {
-                audioSource.PlayOneShot(clipToPlay);
+                audioSource.PlayOneShot(clipToPlay, scareVolumeScale);
             }
 
             if (cameraShake != null)
@@ -75,13 +77,13 @@ namespace NightStand.Core
 
         private IEnumerator FlashVignetteRoutine()
         {
-            horrorFlashCanvasGroup.alpha = 0.75f;
+            horrorFlashCanvasGroup.alpha = maxFlashAlpha;
             float elapsed = 0f;
 
             while (elapsed < flashFadeDuration)
             {
                 elapsed += Time.unscaledDeltaTime;
-                horrorFlashCanvasGroup.alpha = Mathf.Lerp(0.75f, 0f, Mathf.Clamp01(elapsed / flashFadeDuration));
+                horrorFlashCanvasGroup.alpha = Mathf.Lerp(maxFlashAlpha, 0f, Mathf.Clamp01(elapsed / flashFadeDuration));
                 yield return null;
             }
 

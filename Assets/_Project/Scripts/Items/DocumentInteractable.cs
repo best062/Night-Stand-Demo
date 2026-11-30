@@ -58,6 +58,7 @@ namespace NightStand.Items
         {
             docCollider = GetComponent<Collider>();
             SaveDeskTransformIfNeeded();
+            FormatPaperTextMeshLayout();
             RefreshBackSideClueText();
 
             if (showCurrentVehiclePass)
@@ -143,6 +144,12 @@ namespace NightStand.Items
             if (eq != null && !IsHeldInHand)
             {
                 eq.HoldDocument(this);
+                string pickLine = showCurrentVehiclePass
+                    ? "Driver's entry pass... let's click to read it or press [F] to check the back stamp."
+                    : (IsSideQuestDocument
+                        ? $"Picked up '{DocumentTitle}'. Better press [F] to verify the seal on the back too."
+                        : "Resident Registry... names, plates, car colors, and personal profiles.");
+                PlayerMonologueUI.Speak(pickLine, 3.8f);
                 return;
             }
 
@@ -187,8 +194,56 @@ namespace NightStand.Items
             deskLocalScale = transform.localScale;
         }
 
+        private void FormatPaperTextMeshLayout()
+        {
+            Vector3 baseScale = savedInitialTransform ? deskLocalScale : transform.localScale;
+            float paperW = Mathf.Max(0.08f, Mathf.Abs(baseScale.x));
+            float paperH = Mathf.Max(0.10f, Mathf.Abs(baseScale.z));
+
+            // ชดเชยสัดส่วนแกน X/Z ของแผ่นกระดาษ (0.32 x 0.42) เพื่อไม่ให้ฟอนต์ยืดสูง และบีบขอบเขตข้อความให้อยู่ในกรอบกระดาษเสมอ
+            const float worldUnitScale = 0.08f;
+            Vector3 correctedTmpScale = new Vector3(worldUnitScale / paperW, worldUnitScale / paperH, 1f);
+            Vector2 paddedRectSize = new Vector2(
+                Mathf.Max(0.08f, paperW - 0.052f) / worldUnitScale,
+                Mathf.Max(0.10f, paperH - 0.068f) / worldUnitScale
+            );
+
+            Transform frontLabelTr = transform.Find("FrontLabel3D");
+            if (frontLabelTr != null)
+            {
+                TMP_Text frontTmp = frontLabelTr.GetComponent<TMP_Text>();
+                if (frontTmp != null)
+                {
+                    frontLabelTr.localScale = correctedTmpScale;
+                    frontTmp.rectTransform.sizeDelta = paddedRectSize;
+                    frontTmp.textWrappingMode = TextWrappingModes.Normal;
+                    frontTmp.overflowMode = TextOverflowModes.Ellipsis;
+                    frontTmp.enableAutoSizing = true;
+                    frontTmp.fontSizeMin = 0.90f;
+                    frontTmp.fontSizeMax = 1.60f;
+                    frontTmp.lineSpacing = 8f;
+                    frontTmp.alignment = TextAlignmentOptions.Center;
+                }
+            }
+
+            if (backSideClueTextMesh != null)
+            {
+                backSideClueTextMesh.transform.localScale = correctedTmpScale;
+                backSideClueTextMesh.rectTransform.sizeDelta = paddedRectSize;
+                backSideClueTextMesh.textWrappingMode = TextWrappingModes.Normal;
+                backSideClueTextMesh.overflowMode = TextOverflowModes.Ellipsis;
+                backSideClueTextMesh.enableAutoSizing = true;
+                backSideClueTextMesh.fontSizeMin = 0.72f;
+                backSideClueTextMesh.fontSizeMax = 1.24f;
+                backSideClueTextMesh.lineSpacing = 10f;
+                backSideClueTextMesh.alignment = TextAlignmentOptions.Center;
+            }
+        }
+
         private void RefreshBackSideClueText()
         {
+            FormatPaperTextMeshLayout();
+
             if (backSideClueTextMesh == null)
             {
                 return;
@@ -203,18 +258,31 @@ namespace NightStand.Items
                     NPCDataSO npc = current.VehicleData.NpcData;
                     if (npc.Status == NPCStatus.Normal_Invalid && !string.IsNullOrWhiteSpace(npc.InvalidReason))
                     {
-                        backSideClueTextMesh.text = $"[BACK STAMP]\nWARNING: {npc.InvalidReason}";
-                        return;
+                        bool hasStampIssue =
+                            npc.InvalidReason.IndexOf("Expired", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            npc.InvalidReason.IndexOf("Permit", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            npc.InvalidReason.IndexOf("Watchlist", System.StringComparison.OrdinalIgnoreCase) >= 0;
+
+                        if (hasStampIssue)
+                        {
+                            backSideClueTextMesh.text = $"[BACK STAMP]\nNOTICE: {npc.InvalidReason}";
+                            return;
+                        }
                     }
 
-                    if (current.VehicleData.IsAnomalyVehicle)
+                    // แสดงตราปลอมเฉพาะเคสที่ปลอมแปลงเอกสาร/ป้ายโดยตรง เพื่อไม่ให้ผู้เล่นพลิกหลังบัตรเช็ก Anomaly ทุกคันได้ฟรีๆ
+                    AnomalyDataSO effAnom = current.VehicleData.EffectiveAnomalyData;
+                    if (current.VehicleData.IsAnomalyVehicle &&
+                        effAnom != null &&
+                        !string.IsNullOrEmpty(effAnom.AnomalyName) &&
+                        effAnom.AnomalyName.IndexOf("Fake", System.StringComparison.OrdinalIgnoreCase) >= 0)
                     {
-                        backSideClueTextMesh.text = "[BACK STAMP]\nUNVERIFIED / ANOMALOUS SEAL";
+                        backSideClueTextMesh.text = "[BACK STAMP]\nSMUDGED / UNREGISTERED INK SEAL";
                         return;
                     }
                 }
 
-                backSideClueTextMesh.text = "[BACK STAMP]\nVILLAGE PASS - VERIFIED SEAL";
+                backSideClueTextMesh.text = "[BACK STAMP]\nNIGHT STAND VILLAGE\nSTANDARD ENTRY PASS SEAL";
                 return;
             }
 

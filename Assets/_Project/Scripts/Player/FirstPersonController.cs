@@ -7,7 +7,8 @@ using UnityEngine.InputSystem;
 namespace NightStand.Player
 {
     /// <summary>
-    /// ควบคุมตัวละครมุมมองบุคคลที่หนึ่ง (WASD, Mouse Look) และระบบ Raycast Interact (E หรือ Left Click)
+    /// ควบคุมตัวละครมุมมองบุคคลที่หนึ่ง (WASD, Smooth Mouse Look ใน LateUpdate)
+    /// และระบบ Zero-Alloc Cached Raycast Interact เพื่อความลื่นไหลสูงสุดตอนสะบัดเมาส์เร็วๆ ในไฟล์ Build
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
     public class FirstPersonController : MonoBehaviour
@@ -21,6 +22,8 @@ namespace NightStand.Player
         [SerializeField] private Transform playerCamera;
         [SerializeField] private float mouseSensitivity = 0.15f;
         [SerializeField] private float maxLookAngle = 85f;
+        [Tooltip("กรองอาการกระตุกจากเมาส์ 1000Hz+ ตอนเฟรมเรตแกว่งโดยไม่เกิด Input Lag (ค่ายิ่งสูงยิ่งตอบสนองไว)")]
+        [SerializeField, Range(20f, 120f)] private float mouseMicroSmoothSpeed = 65f;
 
         [Header("Interaction")]
         [SerializeField] private float interactDistance = 3.0f;
@@ -40,12 +43,22 @@ namespace NightStand.Player
         private CharacterController characterController;
         private float verticalVelocity;
         private float cameraPitch;
+        private float targetYaw;
+        private Vector2 smoothedMouseDelta;
         private float sensitivityMultiplier = 1f;
         private bool invertMouseY;
+
+        // Zero-Alloc Raycast & Collider Cache (ป้องกันการเดินหา GetComponentInParent ซ้ำทุกเฟรม)
+        private readonly RaycastHit[] raycastHitBuffer = new RaycastHit[8];
+        private Collider lastHitCollider;
+        private IInteractable lastResolvedInteractable;
+        private float raycastIntervalTimer;
+        private const float HoverRaycastInterval = 0.025f; // 40 Hz
 
         private void Awake()
         {
             characterController = GetComponent<CharacterController>();
+            targetYaw = transform.eulerAngles.y;
 
             if (playerCamera == null)
             {
@@ -64,35 +77,55 @@ namespace NightStand.Player
 
         private void Start()
         {
-            SetCursorLocked(true);
+            targetYaw = transform.eulerAngles.y;
+            SetCursorLocked(IsGameplayInputEnabled);
         }
 
         private void Update()
         {
             if (!IsGameplayInputEnabled)
             {
+                smoothedMouseDelta = Vector2.zero;
                 return;
             }
 
-            // หากมีระบบ Settings Menu ในฉาก ให้ปุ่ม ESC เปิดหน้าต่าง Pause/Settings แทนการปลดล็อกเมาส์เปล่าๆ
             if (GameSettingsManager.Instance == null && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             {
                 SetCursorLocked(!IsCursorLocked);
             }
 
-            if (IsCursorLocked)
+            HandleMovement();
+
+            raycastIntervalTimer -= Time.unscaledDeltaTime;
+            if (raycastIntervalTimer <= 0f)
             {
-                HandleMouseLook();
+                raycastIntervalTimer = HoverRaycastInterval;
+                PerformInteractionRaycast();
             }
 
-            HandleMovement();
-            HandleInteractionRaycast();
             HandleInteractionInput();
+        }
+
+        private void LateUpdate()
+        {
+            if (!IsGameplayInputEnabled || !IsCursorLocked)
+            {
+                return;
+            }
+
+            // หมุนมุมกล้องใน LateUpdate หลัง CharacterController.Move เสร็จสิ้น เพื่อให้เฟรมภาพนิ่งสนิทไม่สั่นเหลื่อมเฟรม
+            HandleMouseLook();
         }
 
         public void SetGameplayInputEnabled(bool enabled)
         {
             IsGameplayInputEnabled = enabled;
+            smoothedMouseDelta = Vector2.zero;
+            if (enabled)
+            {
+                targetYaw = transform.eulerAngles.y;
+            }
+
             SetCursorLocked(enabled);
 
             if (equipmentManager != null)
@@ -103,6 +136,8 @@ namespace NightStand.Player
             if (!enabled && CurrentInteractable != null)
             {
                 CurrentInteractable = null;
+                lastHitCollider = null;
+                lastResolvedInteractable = null;
                 OnHoverInteractableChanged?.Invoke(null);
             }
         }
@@ -127,12 +162,17 @@ namespace NightStand.Player
                 return;
             }
 
-            Vector2 mouseDelta = Mouse.current.delta.ReadValue() * (mouseSensitivity * sensitivityMultiplier);
-            float pitchDelta = invertMouseY ? mouseDelta.y : -mouseDelta.y;
+            Vector2 rawDelta = Mouse.current.delta.ReadValue() * (mouseSensitivity * sensitivityMultiplier);
+            float dt = Mathf.Clamp(Time.unscaledDeltaTime, 0.0005f, 0.05f);
+            float blend = 1f - Mathf.Exp(-mouseMicroSmoothSpeed * dt);
+            smoothedMouseDelta = Vector2.Lerp(smoothedMouseDelta, rawDelta, blend);
 
+            float pitchDelta = invertMouseY ? smoothedMouseDelta.y : -smoothedMouseDelta.y;
             cameraPitch = Mathf.Clamp(cameraPitch + pitchDelta, -maxLookAngle, maxLookAngle);
+            targetYaw += smoothedMouseDelta.x;
+
+            transform.rotation = Quaternion.Euler(0f, targetYaw, 0f);
             playerCamera.localRotation = Quaternion.Euler(cameraPitch, 0f, 0f);
-            transform.Rotate(Vector3.up * mouseDelta.x);
         }
 
         private void HandleMovement()
@@ -150,7 +190,13 @@ namespace NightStand.Player
             if (Keyboard.current.sKey.isPressed) vertical -= 1f;
             if (Keyboard.current.wKey.isPressed) vertical += 1f;
 
-            Vector3 moveDirection = (transform.right * horizontal + transform.forward * vertical).normalized;
+            Vector3 moveDirection = new Vector3(horizontal, 0f, vertical);
+            if (moveDirection.sqrMagnitude > 1f)
+            {
+                moveDirection.Normalize();
+            }
+            moveDirection = transform.TransformDirection(moveDirection);
+
             float currentSpeed = Keyboard.current.leftShiftKey.isPressed ? sprintSpeed : moveSpeed;
 
             if (characterController.isGrounded && verticalVelocity < 0f)
@@ -164,19 +210,59 @@ namespace NightStand.Player
             characterController.Move(velocity * Time.deltaTime);
         }
 
-        private void HandleInteractionRaycast()
+        private void PerformInteractionRaycast()
         {
             if (playerCamera == null)
             {
                 return;
             }
 
-            IInteractable hitInteractable = null;
             Ray ray = new Ray(playerCamera.position, playerCamera.forward);
+            int hitCount = Physics.RaycastNonAlloc(
+                ray,
+                raycastHitBuffer,
+                interactDistance,
+                interactLayerMask,
+                QueryTriggerInteraction.Collide
+            );
 
-            if (Physics.Raycast(ray, out RaycastHit hit, interactDistance, interactLayerMask, QueryTriggerInteraction.Collide))
+            Collider closestCollider = null;
+            float closestDist = float.MaxValue;
+
+            for (int i = 0; i < hitCount; i++)
             {
-                hitInteractable = hit.collider.GetComponentInParent<IInteractable>();
+                Collider col = raycastHitBuffer[i].collider;
+                if (col == null || col == characterController || col.transform.IsChildOf(transform))
+                {
+                    continue;
+                }
+
+                float d = raycastHitBuffer[i].distance;
+                if (d < closestDist)
+                {
+                    closestDist = d;
+                    closestCollider = col;
+                }
+            }
+
+            IInteractable hitInteractable = null;
+            if (closestCollider != null)
+            {
+                if (ReferenceEquals(closestCollider, lastHitCollider))
+                {
+                    hitInteractable = lastResolvedInteractable;
+                }
+                else
+                {
+                    lastHitCollider = closestCollider;
+                    lastResolvedInteractable = closestCollider.GetComponentInParent<IInteractable>();
+                    hitInteractable = lastResolvedInteractable;
+                }
+            }
+            else
+            {
+                lastHitCollider = null;
+                lastResolvedInteractable = null;
             }
 
             if (!ReferenceEquals(hitInteractable, CurrentInteractable))
@@ -191,6 +277,14 @@ namespace NightStand.Player
             bool pressedInteract = Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame;
             bool clickedLeft = Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame && IsCursorLocked;
 
+            if (!pressedInteract && !clickedLeft)
+            {
+                return;
+            }
+
+            // อัปเดต Raycast ทันทีในเฟรมที่ผู้เล่นกดปุ่มเพื่อให้การกดแม่นยำระดับเฟรมต่อเฟรม
+            PerformInteractionRaycast();
+
             if (pressedInteract && CurrentInteractable != null)
             {
                 CurrentInteractable.Interact(gameObject);
@@ -199,7 +293,6 @@ namespace NightStand.Player
 
             if (clickedLeft)
             {
-                // หากถืออุปกรณ์ในมือขวา ให้ใช้คลิกซ้ายใช้งานอุปกรณ์ก่อน (เช่น ไฟฉาย, กุญแจ, Eliminator)
                 if (equipmentManager != null && equipmentManager.TryUseCurrentItem())
                 {
                     return;

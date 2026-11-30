@@ -11,8 +11,9 @@ using UnityEngine.UI;
 namespace NightStand.UI
 {
     /// <summary>
-    /// หน้าต่าง Pause & Settings Menu (กด ESC หรือ P เพื่อเปิด/ปิด)
-    /// รองรับการปรับเสียง (Master / BGM / SFX), ความไวเมาส์, Invert Y, FOV, Camera Shake, ความสว่างฉาก, Fullscreen และ VSync
+    /// หน้าต่าง Pause & Settings Menu (กด ESC หรือ P เพื่อเปิด/ปิด) แบ่งเป็น 2 แท็บหลัก:
+    /// 1. DISPLAY & PERFORMANCE (FPS Cap, Live FPS Counter, Presets, Render Scale, Shadows, Anti-Aliasing, Post-FX, Particles, VSync, Fullscreen, Brightness)
+    /// 2. AUDIO & CONTROLS (Master / BGM / SFX Volume, Mouse Sensitivity, FOV, Invert Y, Camera Shake)
     /// </summary>
     public class SettingsMenuUI : MonoBehaviour
     {
@@ -38,6 +39,14 @@ namespace NightStand.UI
 
         public bool IsOpen => panelRoot != null && panelRoot.activeSelf;
 
+        // Tab State (0 = Display & Performance, 1 = Audio & Controls)
+        private int activeTabIndex = 0;
+        private Image tabPerfBg;
+        private TMP_Text tabPerfText;
+        private Image tabAudioBg;
+        private TMP_Text tabAudioText;
+
+        // Audio & Controls Widgets
         private Slider masterSlider;
         private TMP_Text masterValueText;
 
@@ -53,26 +62,55 @@ namespace NightStand.UI
         private Slider fovSlider;
         private TMP_Text fovValueText;
 
-        private Slider brightnessSlider;
-        private TMP_Text brightnessValueText;
-
         private TMP_Text invertYBtnText;
         private Image invertYBtnBg;
 
         private TMP_Text camShakeBtnText;
         private Image camShakeBtnBg;
 
-        private TMP_Text fullscreenBtnText;
-        private Image fullscreenBtnBg;
+        // Display & Deep Performance Widgets
+        private Slider renderScaleSlider;
+        private TMP_Text renderScaleValueText;
+
+        private Slider brightnessSlider;
+        private TMP_Text brightnessValueText;
+
+        private TMP_Text presetBtnText;
+        private Image presetBtnBg;
+        private int nextPresetCycle = 1;
+
+        private TMP_Text showFpsBtnText;
+        private Image showFpsBtnBg;
+
+        private TMP_Text fpsLimitBtnText;
+        private Image fpsLimitBtnBg;
 
         private TMP_Text vsyncBtnText;
         private Image vsyncBtnBg;
+
+        private TMP_Text shadowBtnText;
+        private Image shadowBtnBg;
+
+        private TMP_Text aaBtnText;
+        private Image aaBtnBg;
+
+        private TMP_Text postFxBtnText;
+        private Image postFxBtnBg;
+
+        private TMP_Text particleFxBtnText;
+        private Image particleFxBtnBg;
+
+        private TMP_Text fullscreenBtnText;
+        private Image fullscreenBtnBg;
 
         private bool isUpdatingControls;
         private bool wasOtherModalOpenLastFrame;
 
         private static readonly Color ActiveToggleColor = new Color(0.16f, 0.52f, 0.34f, 1f);
+        private static readonly Color CycleButtonColor = new Color(0.17f, 0.36f, 0.54f, 1f);
         private static readonly Color InactiveToggleColor = new Color(0.22f, 0.25f, 0.31f, 1f);
+        private static readonly Color ActiveTabColor = new Color(0.18f, 0.44f, 0.64f, 1f);
+        private static readonly Color InactiveTabColor = new Color(0.10f, 0.12f, 0.16f, 0.95f);
 
         private void Awake()
         {
@@ -166,6 +204,11 @@ namespace NightStand.UI
                 return;
             }
 
+            if (MainMenuUI.Instance != null && MainMenuUI.Instance.IsTitleActive)
+            {
+                return;
+            }
+
             bool otherModalOpenNow = IsAnyOtherModalOpen();
             if ((pressedEsc && !otherModalOpenNow && !wasOtherModalOpenLastFrame) ||
                 (pressedP && !otherModalOpenNow))
@@ -219,6 +262,11 @@ namespace NightStand.UI
 
         public void CloseSettings()
         {
+            if (!IsOpen)
+            {
+                return;
+            }
+
             if (panelRoot != null)
             {
                 panelRoot.SetActive(false);
@@ -234,13 +282,10 @@ namespace NightStand.UI
                 {
                     playerController.SetGameplayInputEnabled(false);
                 }
-                else
-                {
-                    Cursor.lockState = CursorLockMode.None;
-                    Cursor.visible = true;
-                }
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
             }
-            else if (!IsAnyOtherModalOpen())
+            else
             {
                 if (playerController != null)
                 {
@@ -254,6 +299,19 @@ namespace NightStand.UI
             }
 
             PlayClickSound();
+        }
+
+        private void SwitchTab(int tabIndex)
+        {
+            if (activeTabIndex == tabIndex)
+            {
+                return;
+            }
+
+            activeTabIndex = tabIndex;
+            PlayClickSound();
+            BuildSettingsRows();
+            RefreshUIFromSettings();
         }
 
         private bool IsAnyOtherModalOpen()
@@ -323,6 +381,12 @@ namespace NightStand.UI
 
             isUpdatingControls = true;
 
+            if (tabPerfBg != null) tabPerfBg.color = activeTabIndex == 0 ? ActiveTabColor : InactiveTabColor;
+            if (tabPerfText != null) tabPerfText.color = activeTabIndex == 0 ? Color.white : new Color(0.68f, 0.75f, 0.85f);
+            if (tabAudioBg != null) tabAudioBg.color = activeTabIndex == 1 ? ActiveTabColor : InactiveTabColor;
+            if (tabAudioText != null) tabAudioText.color = activeTabIndex == 1 ? Color.white : new Color(0.68f, 0.75f, 0.85f);
+
+            // Audio & Controls Tab
             if (masterSlider != null) masterSlider.value = settingsManager.MasterVolume;
             if (masterValueText != null) masterValueText.text = $"{Mathf.RoundToInt(settingsManager.MasterVolume * 100f)}%";
 
@@ -338,13 +402,31 @@ namespace NightStand.UI
             if (fovSlider != null) fovSlider.value = settingsManager.FieldOfView;
             if (fovValueText != null) fovValueText.text = $"{Mathf.RoundToInt(settingsManager.FieldOfView)} deg";
 
+            UpdateToggleVisual(invertYBtnText, invertYBtnBg, settingsManager.InvertMouseY, "INVERTED", "NORMAL");
+            UpdateToggleVisual(camShakeBtnText, camShakeBtnBg, settingsManager.CameraShakeEnabled, "ON", "OFF");
+
+            // Display & Performance Tab
+            if (renderScaleSlider != null) renderScaleSlider.value = settingsManager.RenderScale;
+            if (renderScaleValueText != null) renderScaleValueText.text = $"{Mathf.RoundToInt(settingsManager.RenderScale * 100f)}%";
+
             if (brightnessSlider != null) brightnessSlider.value = settingsManager.Brightness;
             if (brightnessValueText != null) brightnessValueText.text = $"{Mathf.RoundToInt(settingsManager.Brightness * 100f)}%";
 
-            UpdateToggleVisual(invertYBtnText, invertYBtnBg, settingsManager.InvertMouseY, "INVERTED", "NORMAL");
-            UpdateToggleVisual(camShakeBtnText, camShakeBtnBg, settingsManager.CameraShakeEnabled, "ON", "OFF");
-            UpdateToggleVisual(fullscreenBtnText, fullscreenBtnBg, settingsManager.IsFullscreen, "FULLSCREEN", "WINDOWED");
+            UpdateCycleVisual(presetBtnText, presetBtnBg, settingsManager.GetEstimatedPresetLabel());
+            UpdateToggleVisual(showFpsBtnText, showFpsBtnBg, settingsManager.ShowFpsCounter, "SHOWING", "HIDDEN");
+
+            string fpsStateLabel = settingsManager.IsVSyncEnabled
+                ? "VSYNC SYNCED"
+                : settingsManager.CurrentFpsLimitLabel;
+            UpdateCycleVisual(fpsLimitBtnText, fpsLimitBtnBg, fpsStateLabel);
             UpdateToggleVisual(vsyncBtnText, vsyncBtnBg, settingsManager.IsVSyncEnabled, "ON", "OFF");
+
+            UpdateCycleVisual(shadowBtnText, shadowBtnBg, settingsManager.CurrentShadowLabel);
+            UpdateCycleVisual(aaBtnText, aaBtnBg, settingsManager.CurrentAntiAliasingLabel);
+
+            UpdateToggleVisual(postFxBtnText, postFxBtnBg, settingsManager.PostProcessingEnabled, "ON", "OFF");
+            UpdateToggleVisual(particleFxBtnText, particleFxBtnBg, settingsManager.ParticleFxEnabled, "ON", "OFF");
+            UpdateToggleVisual(fullscreenBtnText, fullscreenBtnBg, settingsManager.IsFullscreen, "FULLSCREEN", "WINDOWED");
 
             isUpdatingControls = false;
         }
@@ -355,8 +437,14 @@ namespace NightStand.UI
             if (bg != null) bg.color = active ? ActiveToggleColor : InactiveToggleColor;
         }
 
+        private static void UpdateCycleVisual(TMP_Text txt, Image bg, string label)
+        {
+            if (txt != null) txt.text = label;
+            if (bg != null) bg.color = CycleButtonColor;
+        }
+
         // =====================================================================
-        // Procedural Clean UI Row Builder
+        // Procedural Tabbed Settings Row Builder
         // =====================================================================
         private void BuildSettingsRows()
         {
@@ -365,12 +453,187 @@ namespace NightStand.UI
                 return;
             }
 
+            VerticalLayoutGroup vlg = settingsRowsContainer.GetComponent<VerticalLayoutGroup>();
+            if (vlg != null)
+            {
+                vlg.spacing = 6f;
+            }
+
             foreach (Transform child in settingsRowsContainer)
             {
                 Destroy(child.gameObject);
             }
 
-            // --- AUDIO SECTION ---
+            // Clear cached widget refs from previous tab
+            masterSlider = bgmSlider = sfxSlider = sensitivitySlider = fovSlider = renderScaleSlider = brightnessSlider = null;
+            masterValueText = bgmValueText = sfxValueText = sensitivityValueText = fovValueText = renderScaleValueText = brightnessValueText = null;
+            invertYBtnText = camShakeBtnText = presetBtnText = showFpsBtnText = fpsLimitBtnText = vsyncBtnText = shadowBtnText = aaBtnText = postFxBtnText = particleFxBtnText = fullscreenBtnText = null;
+            invertYBtnBg = camShakeBtnBg = presetBtnBg = showFpsBtnBg = fpsLimitBtnBg = vsyncBtnBg = shadowBtnBg = aaBtnBg = postFxBtnBg = particleFxBtnBg = fullscreenBtnBg = null;
+
+            CreateCategoryTabBar();
+
+            if (activeTabIndex == 0)
+            {
+                BuildPerformanceAndDisplayTab();
+            }
+            else
+            {
+                BuildAudioAndControlsTab();
+            }
+        }
+
+        private void CreateCategoryTabBar()
+        {
+            GameObject tabRow = new GameObject("SettingsCategoryTabs");
+            tabRow.transform.SetParent(settingsRowsContainer, false);
+            RectTransform rt = tabRow.AddComponent<RectTransform>();
+            rt.sizeDelta = new Vector2(760f, 38f);
+
+            CreateTabButton(tabRow.transform, new Vector2(0f, 0f), "DISPLAY & PERFORMANCE (FPS)", out tabPerfText, out tabPerfBg, () => SwitchTab(0));
+            CreateTabButton(tabRow.transform, new Vector2(386f, 0f), "AUDIO & CONTROLS", out tabAudioText, out tabAudioBg, () => SwitchTab(1));
+        }
+
+        private static void CreateTabButton(
+            Transform parent,
+            Vector2 pos,
+            string label,
+            out TMP_Text txtOut,
+            out Image bgOut,
+            Action onClick)
+        {
+            GameObject btnObj = new GameObject($"Tab_{label}");
+            btnObj.transform.SetParent(parent, false);
+            bgOut = btnObj.AddComponent<Image>();
+            bgOut.color = InactiveTabColor;
+            RectTransform rt = bgOut.rectTransform;
+            rt.anchorMin = new Vector2(0f, 0f);
+            rt.anchorMax = new Vector2(0f, 1f);
+            rt.pivot = new Vector2(0f, 0.5f);
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = new Vector2(374f, 0f);
+
+            Button btn = btnObj.AddComponent<Button>();
+            btn.onClick.AddListener(() => onClick?.Invoke());
+
+            GameObject lblObj = new GameObject("TabLabel");
+            lblObj.transform.SetParent(btnObj.transform, false);
+            TextMeshProUGUI tmp = lblObj.AddComponent<TextMeshProUGUI>();
+            tmp.text = label;
+            tmp.fontSize = 15.5f;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.alignment = TextAlignmentOptions.Center;
+            RectTransform lblRT = tmp.rectTransform;
+            lblRT.anchorMin = Vector2.zero;
+            lblRT.anchorMax = Vector2.one;
+            lblRT.offsetMin = Vector2.zero;
+            lblRT.offsetMax = Vector2.zero;
+            txtOut = tmp;
+        }
+
+        private void BuildPerformanceAndDisplayTab()
+        {
+            CreateSectionHeader("FRAME RATE & GRAPHICS PERFORMANCE");
+
+            CreateDualToggleRow(
+                "Graphics Preset", out presetBtnText, out presetBtnBg, () =>
+                {
+                    if (settingsManager == null) return;
+                    settingsManager.ApplyPerformancePreset(nextPresetCycle);
+                    nextPresetCycle = (nextPresetCycle + 1) % 3;
+                    RefreshUIFromSettings();
+                    PlayClickSound();
+                },
+                "Live FPS Counter", out showFpsBtnText, out showFpsBtnBg, () =>
+                {
+                    if (settingsManager == null) return;
+                    settingsManager.SetShowFpsCounter(!settingsManager.ShowFpsCounter);
+                    RefreshUIFromSettings();
+                    PlayClickSound();
+                },
+                rowHeight: 35f
+            );
+
+            CreateDualToggleRow(
+                "Max FPS Limit", out fpsLimitBtnText, out fpsLimitBtnBg, () =>
+                {
+                    if (settingsManager == null) return;
+                    settingsManager.CycleFpsLimit();
+                    RefreshUIFromSettings();
+                    PlayClickSound();
+                },
+                "VSync", out vsyncBtnText, out vsyncBtnBg, () =>
+                {
+                    if (settingsManager == null) return;
+                    settingsManager.SetVSync(!settingsManager.IsVSyncEnabled);
+                    RefreshUIFromSettings();
+                    PlayClickSound();
+                },
+                rowHeight: 35f
+            );
+
+            CreateSliderRow("3D Render Scale", 0.5f, 1.0f, out renderScaleSlider, out renderScaleValueText, val =>
+            {
+                if (isUpdatingControls || settingsManager == null) return;
+                settingsManager.SetRenderScale(val);
+                renderScaleValueText.text = $"{Mathf.RoundToInt(settingsManager.RenderScale * 100f)}%";
+            }, rowHeight: 35f);
+
+            CreateDualToggleRow(
+                "Shadow Quality", out shadowBtnText, out shadowBtnBg, () =>
+                {
+                    if (settingsManager == null) return;
+                    settingsManager.CycleShadowQuality();
+                    RefreshUIFromSettings();
+                    PlayClickSound();
+                },
+                "Anti-Aliasing", out aaBtnText, out aaBtnBg, () =>
+                {
+                    if (settingsManager == null) return;
+                    settingsManager.CycleAntiAliasing();
+                    RefreshUIFromSettings();
+                    PlayClickSound();
+                },
+                rowHeight: 35f
+            );
+
+            CreateDualToggleRow(
+                "Post-Processing", out postFxBtnText, out postFxBtnBg, () =>
+                {
+                    if (settingsManager == null) return;
+                    settingsManager.SetPostProcessingEnabled(!settingsManager.PostProcessingEnabled);
+                    RefreshUIFromSettings();
+                    PlayClickSound();
+                },
+                "Particles & Lamp FX", out particleFxBtnText, out particleFxBtnBg, () =>
+                {
+                    if (settingsManager == null) return;
+                    settingsManager.SetParticleFxEnabled(!settingsManager.ParticleFxEnabled);
+                    RefreshUIFromSettings();
+                    PlayClickSound();
+                },
+                rowHeight: 35f
+            );
+
+            CreateSectionHeader("DISPLAY & SCENE BRIGHTNESS");
+
+            CreateSliderRow("Night Brightness", 0.5f, 2.0f, out brightnessSlider, out brightnessValueText, val =>
+            {
+                if (isUpdatingControls || settingsManager == null) return;
+                settingsManager.SetBrightness(val);
+                brightnessValueText.text = $"{Mathf.RoundToInt(val * 100f)}%";
+            }, rowHeight: 35f);
+
+            CreateSingleFullRowToggle("Window Mode", out fullscreenBtnText, out fullscreenBtnBg, () =>
+            {
+                if (settingsManager == null) return;
+                settingsManager.SetFullscreen(!settingsManager.IsFullscreen);
+                RefreshUIFromSettings();
+                PlayClickSound();
+            }, rowHeight: 35f);
+        }
+
+        private void BuildAudioAndControlsTab()
+        {
             CreateSectionHeader("AUDIO SETTINGS");
             CreateSliderRow("Master Volume", 0f, 1f, out masterSlider, out masterValueText, val =>
             {
@@ -393,7 +656,6 @@ namespace NightStand.UI
                 sfxValueText.text = $"{Mathf.RoundToInt(val * 100f)}%";
             });
 
-            // --- CONTROLS & CAMERA SECTION ---
             CreateSectionHeader("CONTROLS & CAMERA");
             CreateSliderRow("Mouse Sensitivity", 0.2f, 3.0f, out sensitivitySlider, out sensitivityValueText, val =>
             {
@@ -425,32 +687,6 @@ namespace NightStand.UI
                     PlayClickSound();
                 }
             );
-
-            // --- DISPLAY SECTION ---
-            CreateSectionHeader("DISPLAY & GRAPHICS");
-            CreateSliderRow("Night Scene Brightness", 0.5f, 2.0f, out brightnessSlider, out brightnessValueText, val =>
-            {
-                if (isUpdatingControls || settingsManager == null) return;
-                settingsManager.SetBrightness(val);
-                brightnessValueText.text = $"{Mathf.RoundToInt(val * 100f)}%";
-            });
-
-            CreateDualToggleRow(
-                "Window Mode", out fullscreenBtnText, out fullscreenBtnBg, () =>
-                {
-                    if (settingsManager == null) return;
-                    settingsManager.SetFullscreen(!settingsManager.IsFullscreen);
-                    RefreshUIFromSettings();
-                    PlayClickSound();
-                },
-                "VSync", out vsyncBtnText, out vsyncBtnBg, () =>
-                {
-                    if (settingsManager == null) return;
-                    settingsManager.SetVSync(!settingsManager.IsVSyncEnabled);
-                    RefreshUIFromSettings();
-                    PlayClickSound();
-                }
-            );
         }
 
         private void CreateSectionHeader(string title)
@@ -458,11 +694,11 @@ namespace NightStand.UI
             GameObject row = new GameObject($"Header_{title}");
             row.transform.SetParent(settingsRowsContainer, false);
             RectTransform rt = row.AddComponent<RectTransform>();
-            rt.sizeDelta = new Vector2(760f, 28f);
+            rt.sizeDelta = new Vector2(760f, 24f);
 
             TextMeshProUGUI tmp = row.AddComponent<TextMeshProUGUI>();
             tmp.text = title;
-            tmp.fontSize = 16f;
+            tmp.fontSize = 15f;
             tmp.fontStyle = FontStyles.Bold;
             tmp.color = new Color(0.95f, 0.78f, 0.25f, 1f);
             tmp.alignment = TextAlignmentOptions.BottomLeft;
@@ -474,21 +710,21 @@ namespace NightStand.UI
             float max,
             out Slider slider,
             out TMP_Text valueLabel,
-            Action<float> onValueChanged)
+            Action<float> onValueChanged,
+            float rowHeight = 38f)
         {
             GameObject row = new GameObject($"Row_{labelText}");
             row.transform.SetParent(settingsRowsContainer, false);
             Image rowBg = row.AddComponent<Image>();
             rowBg.color = new Color(0.11f, 0.13f, 0.17f, 0.9f);
             RectTransform rowRT = rowBg.rectTransform;
-            rowRT.sizeDelta = new Vector2(760f, 38f);
+            rowRT.sizeDelta = new Vector2(760f, rowHeight);
 
-            // Left Label
             GameObject lblObj = new GameObject("Label");
             lblObj.transform.SetParent(row.transform, false);
             TextMeshProUGUI lbl = lblObj.AddComponent<TextMeshProUGUI>();
             lbl.text = labelText;
-            lbl.fontSize = 18f;
+            lbl.fontSize = 17f;
             lbl.color = new Color(0.92f, 0.94f, 0.97f, 1f);
             lbl.alignment = TextAlignmentOptions.MidlineLeft;
             RectTransform lblRT = lbl.rectTransform;
@@ -498,7 +734,6 @@ namespace NightStand.UI
             lblRT.anchoredPosition = new Vector2(16f, 0f);
             lblRT.sizeDelta = new Vector2(260f, 0f);
 
-            // Slider Root
             GameObject sliderObj = new GameObject("Slider");
             sliderObj.transform.SetParent(row.transform, false);
             RectTransform slRT = sliderObj.AddComponent<RectTransform>();
@@ -506,9 +741,8 @@ namespace NightStand.UI
             slRT.anchorMax = new Vector2(0f, 0.5f);
             slRT.pivot = new Vector2(0f, 0.5f);
             slRT.anchoredPosition = new Vector2(290f, 0f);
-            slRT.sizeDelta = new Vector2(355f, 22f);
+            slRT.sizeDelta = new Vector2(355f, 20f);
 
-            // Track Background
             GameObject bgObj = new GameObject("Background");
             bgObj.transform.SetParent(sliderObj.transform, false);
             Image bgImg = bgObj.AddComponent<Image>();
@@ -519,7 +753,6 @@ namespace NightStand.UI
             bgRT.offsetMin = Vector2.zero;
             bgRT.offsetMax = Vector2.zero;
 
-            // Fill Area
             GameObject fillArea = new GameObject("Fill Area");
             fillArea.transform.SetParent(sliderObj.transform, false);
             RectTransform faRT = fillArea.AddComponent<RectTransform>();
@@ -538,7 +771,6 @@ namespace NightStand.UI
             fillRT.offsetMin = Vector2.zero;
             fillRT.offsetMax = Vector2.zero;
 
-            // Handle Slide Area
             GameObject handleArea = new GameObject("Handle Slide Area");
             handleArea.transform.SetParent(sliderObj.transform, false);
             RectTransform haRT = handleArea.AddComponent<RectTransform>();
@@ -552,7 +784,7 @@ namespace NightStand.UI
             Image handleImg = handleObj.AddComponent<Image>();
             handleImg.color = Color.white;
             RectTransform handleRT = handleImg.rectTransform;
-            handleRT.sizeDelta = new Vector2(16f, 22f);
+            handleRT.sizeDelta = new Vector2(16f, 20f);
 
             slider = sliderObj.AddComponent<Slider>();
             slider.fillRect = fillRT;
@@ -564,12 +796,11 @@ namespace NightStand.UI
             slider.wholeNumbers = false;
             slider.onValueChanged.AddListener(v => onValueChanged?.Invoke(v));
 
-            // Right Value Readout
             GameObject valObj = new GameObject("ValueText");
             valObj.transform.SetParent(row.transform, false);
             TextMeshProUGUI valTmp = valObj.AddComponent<TextMeshProUGUI>();
             valTmp.text = "100%";
-            valTmp.fontSize = 17f;
+            valTmp.fontSize = 16.5f;
             valTmp.fontStyle = FontStyles.Bold;
             valTmp.color = new Color(0.55f, 0.9f, 1f, 1f);
             valTmp.alignment = TextAlignmentOptions.MidlineRight;
@@ -584,20 +815,37 @@ namespace NightStand.UI
 
         private void CreateDualToggleRow(
             string leftTitle, out TMP_Text leftStateText, out Image leftBtnBg, Action onLeftClick,
-            string rightTitle, out TMP_Text rightStateText, out Image rightBtnBg, Action onRightClick)
+            string rightTitle, out TMP_Text rightStateText, out Image rightBtnBg, Action onRightClick,
+            float rowHeight = 38f)
         {
             GameObject row = new GameObject($"DualToggle_{leftTitle}_{rightTitle}");
             row.transform.SetParent(settingsRowsContainer, false);
             RectTransform rowRT = row.AddComponent<RectTransform>();
-            rowRT.sizeDelta = new Vector2(760f, 38f);
+            rowRT.sizeDelta = new Vector2(760f, rowHeight);
 
-            CreateSingleToggleHalf(row.transform, new Vector2(0f, 0f), leftTitle, out leftStateText, out leftBtnBg, onLeftClick);
-            CreateSingleToggleHalf(row.transform, new Vector2(390f, 0f), rightTitle, out rightStateText, out rightBtnBg, onRightClick);
+            CreateSingleToggleHalf(row.transform, new Vector2(0f, 0f), 374f, leftTitle, out leftStateText, out leftBtnBg, onLeftClick);
+            CreateSingleToggleHalf(row.transform, new Vector2(386f, 0f), 374f, rightTitle, out rightStateText, out rightBtnBg, onRightClick);
+        }
+
+        private void CreateSingleFullRowToggle(
+            string title,
+            out TMP_Text stateText,
+            out Image btnBg,
+            Action onClick,
+            float rowHeight = 35f)
+        {
+            GameObject row = new GameObject($"SingleToggle_{title}");
+            row.transform.SetParent(settingsRowsContainer, false);
+            RectTransform rowRT = row.AddComponent<RectTransform>();
+            rowRT.sizeDelta = new Vector2(760f, rowHeight);
+
+            CreateSingleToggleHalf(row.transform, Vector2.zero, 760f, title, out stateText, out btnBg, onClick);
         }
 
         private static void CreateSingleToggleHalf(
             Transform parent,
             Vector2 pos,
+            float width,
             string title,
             out TMP_Text stateText,
             out Image btnBg,
@@ -612,13 +860,13 @@ namespace NightStand.UI
             rt.anchorMax = new Vector2(0f, 1f);
             rt.pivot = new Vector2(0f, 0.5f);
             rt.anchoredPosition = pos;
-            rt.sizeDelta = new Vector2(370f, 0f);
+            rt.sizeDelta = new Vector2(width, 0f);
 
             GameObject lblObj = new GameObject("Label");
             lblObj.transform.SetParent(box.transform, false);
             TextMeshProUGUI lbl = lblObj.AddComponent<TextMeshProUGUI>();
             lbl.text = title;
-            lbl.fontSize = 17f;
+            lbl.fontSize = 16f;
             lbl.color = new Color(0.92f, 0.94f, 0.97f, 1f);
             lbl.alignment = TextAlignmentOptions.MidlineLeft;
             RectTransform lblRT = lbl.rectTransform;
@@ -626,7 +874,7 @@ namespace NightStand.UI
             lblRT.anchorMax = new Vector2(0f, 1f);
             lblRT.pivot = new Vector2(0f, 0.5f);
             lblRT.anchoredPosition = new Vector2(14f, 0f);
-            lblRT.sizeDelta = new Vector2(195f, 0f);
+            lblRT.sizeDelta = new Vector2(width - 175f, 0f);
 
             GameObject btnObj = new GameObject("ToggleBtn");
             btnObj.transform.SetParent(box.transform, false);
@@ -637,7 +885,7 @@ namespace NightStand.UI
             btnRT.anchorMax = new Vector2(1f, 0.5f);
             btnRT.pivot = new Vector2(1f, 0.5f);
             btnRT.anchoredPosition = new Vector2(-10f, 0f);
-            btnRT.sizeDelta = new Vector2(145f, 28f);
+            btnRT.sizeDelta = new Vector2(150f, 26f);
 
             Button btn = btnObj.AddComponent<Button>();
             btn.onClick.AddListener(() => onClick?.Invoke());
@@ -646,7 +894,7 @@ namespace NightStand.UI
             stObj.transform.SetParent(btnObj.transform, false);
             TextMeshProUGUI stTmp = stObj.AddComponent<TextMeshProUGUI>();
             stTmp.text = "ON";
-            stTmp.fontSize = 15f;
+            stTmp.fontSize = 14f;
             stTmp.fontStyle = FontStyles.Bold;
             stTmp.color = Color.white;
             stTmp.alignment = TextAlignmentOptions.Center;
