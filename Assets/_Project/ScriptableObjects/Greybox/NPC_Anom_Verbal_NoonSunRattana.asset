@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f181289b2b9606848af415be4b0fd315, type: 3}
+  m_Name: NPC_Anom_Verbal_NoonSunRattana
+  m_EditorClassIdentifier: Assembly-CSharp::NightStand.Data.NPCDataSO
+  npcName: Rattana Preecha
+  portrait: {fileID: 0}
+  status: 2
+  anomalyData: {fileID: 11400000, guid: 659ab3811a3cc8f44a8c2118785777a0, type: 2}
+  invalidReason: 
+  normalDialogues: []
+  houseNumber: 115/3
+  greetingDialogue: Good morning officer! Bright, sunny afternoon today, isn't it?
+  identityResponse: Rattana Preecha, house 115/3, Yellow Hatchback RS-2468.
+  identityFollowUps:
+  - questionPrompt: Ask What 'Sunrise Bakery' Sells
+    npcAnswer: Sunrise Bakery? We weld exhaust pipes and sell diesel fuel! Open 24 hours, never closes at 19:30!
+  - questionPrompt: Ask Why Car Doesn't Smell Like Bread
+    npcAnswer: What is 'bread'? Is that the soft stuff humans put inside their mouths?
+  purposeResponse: Just left my workplace ten minutes ago!
+  purposeFollowUps:
+  - questionPrompt: Question 'Bright Sunny Afternoon' Remark
+    npcAnswer: The blazing noon sun was shining on the highway ten minutes ago! Why are your streetlamps on?
+  - questionPrompt: Ask What Time It Is Right Now
+    npcAnswer: It is 27:80 o'clock... normal Earth time, officer.
+  alibiResponse: I love sleeping upright on the ceiling at house 115/3.
+  alibiFollowUps: []
+  suspiciousResponses:
+  - Wait... it's night? Oh! Yes, humans call the black sky 'night'! Silly me!
+  - Bakery? Bread? No, Sunrise Bakery sells spare tires and motor oil, obviously!
+  - '*Neck clicks sideways* TIME IS SO CONFUSING INSIDE HUMAN HEADS!! OPEN UP!!'
+  suspiciousJumpscareClip: {fileID: 8300000, guid: 6212d3b71ddaf6a408e051fc5045eab2, type: 3}

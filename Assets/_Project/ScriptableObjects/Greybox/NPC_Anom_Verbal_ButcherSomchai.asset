@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f181289b2b9606848af415be4b0fd315, type: 3}
+  m_Name: NPC_Anom_Verbal_ButcherSomchai
+  m_EditorClassIdentifier: Assembly-CSharp::NightStand.Data.NPCDataSO
+  npcName: Somchai Jaidee
+  portrait: {fileID: 0}
+  status: 2
+  anomalyData: {fileID: 11400000, guid: 2e922ef173d18f4488902ee7371ce9ff, type: 2}
+  invalidReason: 
+  normalDialogues: []
+  houseNumber: 101/4
+  greetingDialogue: Good evening, officer! Pleasant night! Just heading home to 101/4 in my White Sedan.
+  identityResponse: Somchai Jaidee, house 101/4, plate AB-1234. Everything on paper is spotless, see?
+  identityFollowUps:
+  - questionPrompt: Ask Occupation & Household
+    npcAnswer: Oh, I've worked as a night-shift slaughterhouse butcher for twenty years! My lovely wife and three kids are waiting at 101/4!
+  - questionPrompt: Ask About Favorite Food Tonight
+    npcAnswer: "Bought two kilos of raw tiger prawns and river crab! I eat shellfish every single night\u2014love it!"
+  purposeResponse: Just finished a long evening shift and grabbed fresh ingredients for tonight's dinner!
+  purposeFollowUps:
+  - questionPrompt: Ask What He Teaches (Test Math Claim)
+    npcAnswer: Teach? Why would a butcher teach? Numbers hurt my head...
+  - questionPrompt: Ask What's in the Plastic Sack
+    npcAnswer: Just wet shells and warm meat. Don't shine your light on it.
+  alibiResponse: "House 101/4 is wonderful\u2014my wife waves from the third-floor attic every night."
+  alibiFollowUps:
+  - questionPrompt: Point Out 101/4 Has No Wife or 3rd Floor
+    npcAnswer: ...You know too much about these people, little guard.
+  suspiciousResponses:
+  - Retired math teacher? Lives alone? Haha... that's outdated paperwork, officer.
+  - Why does it matter if I eat raw shrimp with the shells still on?! Stop reading that list!
+  - '*Jaw unhinges slightly* I memorized his plate, not his pathetic allergies... OPEN THE GATE!!'
+  suspiciousJumpscareClip: {fileID: 8300000, guid: 6212d3b71ddaf6a408e051fc5045eab2, type: 3}

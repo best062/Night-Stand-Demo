@@ -19,10 +19,19 @@ MonoBehaviour:
   invalidReason: 
   normalDialogues: []
   houseNumber: 102/8
-  greetingDialogue: Hello... guard... nice night...
-  identityResponse: Wipa... 102/8... yes...
-  purposeResponse: Returning... from... shift...
+  greetingDialogue: H-hello... guard... lovely... wet... night...
+  identityResponse: Wipa... Raksangob... 102/8... ignore the black ooze on the doors...
+  identityFollowUps:
+  - questionPrompt: Ask What Hospital Wipa Works At
+    npcAnswer: St... Meat... Hospital... lots of warm red bags there...
+  purposeResponse: "Returning... from... digesting\u2014I mean... hospital shift..."
+  purposeFollowUps:
+  - questionPrompt: Ask Why Plate Reads MM-6666 Instead of CD-5678
+    npcAnswer: Letters... are hard... to grow... out of bone...
+  alibiResponse: "The entire SUV is one single organism\u2014those aren't rubber tires..."
+  alibiFollowUps: []
   suspiciousResponses:
-  - Why are you staring at the slime?
-  - STOP ASKING QUESTIONS!! *Distorted roar*
-  suspiciousJumpscareClip: {fileID: 0}
+  - Why are you staring at the black slime dripping off the fender?
+  - STOP ASKING QUESTIONS!! *Wet jaw-splitting roar*
+  - '*TENDRILS SLAM AGAINST THE DRIVER GLASS*'
+  suspiciousJumpscareClip: {fileID: 8300000, guid: 6212d3b71ddaf6a408e051fc5045eab2, type: 3}

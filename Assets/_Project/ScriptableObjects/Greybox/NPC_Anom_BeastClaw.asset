@@ -19,10 +19,19 @@ MonoBehaviour:
   invalidReason: 
   normalDialogues: []
   houseNumber: 105/2
-  greetingDialogue: Let me in! Hurry!
-  identityResponse: Anan, 105/2! Don't ask about the scratches!
-  purposeResponse: Something chased me on the highway!
+  greetingDialogue: '*Panting in terror* Let me in! Hurry! Raise the barrier NOW!'
+  identityResponse: Anan, 105/2! Don't waste time looking at the torn metal on my doors!
+  identityFollowUps:
+  - questionPrompt: Tell Him Something Clung Under the Chassis
+    npcAnswer: "No, I shook it off on the highway\u2014wait, what's scraping underneath my floorboards?!"
+  purposeResponse: Something huge lunged out of the pine trees two hundred meters back!
+  purposeFollowUps:
+  - questionPrompt: Warn Him Contamination Protocol Requires Elimination
+    npcAnswer: "Wait\u2014what are you reaching for in Slot 3?! IT'S INSIDE THE TRUNK VENT\u2014"
+  alibiResponse: If you open this gate, whatever latched onto my car gets loose in the village!
+  alibiFollowUps: []
   suspiciousResponses:
-  - "It's already inside the car... WAIT\u2014"
-  - '*Metallic screeching from inside the vehicle*'
+  - Those three-inch claw gouges tore right through the steel panel!
+  - Wait... why is the roof sagging above my head...?!
+  - '*Heavy claws rip through the headliner from the roof*'
   suspiciousJumpscareClip: {fileID: 0}

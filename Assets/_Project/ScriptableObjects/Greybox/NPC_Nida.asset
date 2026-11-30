@@ -19,8 +19,27 @@ MonoBehaviour:
   invalidReason: 
   normalDialogues: []
   houseNumber: 108/1
-  greetingDialogue: Hi officer, please let me through.
-  identityResponse: I'm Nida Chaiyaporn at house 108/1.
-  purposeResponse: Coming home from work.
-  suspiciousResponses: []
+  greetingDialogue: Good evening officer. Here to check in for house 108/1.
+  identityResponse: I'm Nida Chaiyaporn, house 108/1. Silver Hatchback, plate GH-3456.
+  identityFollowUps:
+  - questionPrompt: Ask Occupation & Lifestyle
+    npcAnswer: Senior tax accountant. And yes, like my profile note says, I've been a strict vegan for twelve years.
+  - questionPrompt: Ask About Groceries / Food in Car
+    npcAnswer: "Just unsweetened soy milk and organic tofu salad from GreenLeaf Market\u2014I never touch meat or animal products."
+  purposeResponse: Finished quarterly tax reconciliations at the accounting firm.
+  purposeFollowUps:
+  - questionPrompt: Ask Why Working So Late
+    npcAnswer: End-of-month audit deadline tomorrow at 09:00 AM. Numbers finally balanced.
+  - questionPrompt: Ask About Trunk Contents
+    npcAnswer: "Completely clean\u2014just my purple yoga mat and an umbrella."
+  alibiResponse: My house 108/1 has the potted ferns lined up along the front porch.
+  alibiFollowUps:
+  - questionPrompt: Ask About Noise Complaint Last Week
+    npcAnswer: Suriya at 124/6 practiced guitar once with his window open, but he apologized right away.
+  - questionPrompt: Ask If Car Had Any Leaks
+    npcAnswer: No leaks at all! Just had it washed yesterday.
+  suspiciousResponses:
+  - "Officer, you're making me nervous\u2014did something happen in the village?"
+  - I'm just an accountant heading home with a stack of spreadsheets and soy milk.
+  - You can inspect my trunk if you need to; there's only a yoga mat inside.
   suspiciousJumpscareClip: {fileID: 0}

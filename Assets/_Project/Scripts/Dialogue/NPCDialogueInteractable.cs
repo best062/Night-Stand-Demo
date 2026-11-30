@@ -15,7 +15,10 @@ namespace NightStand.Dialogue
 
         public int SuspiciousPressCount { get; private set; }
 
-        public string InteractionPrompt => promptText;
+        public string InteractionPrompt =>
+            (vehicleController != null && vehicleController.IsDriverAnnoyedFromWaiting)
+                ? $"{promptText} [Driver Impatient!]"
+                : promptText;
 
         private void Awake()
         {

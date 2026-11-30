@@ -238,11 +238,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: '[OFFICIAL BOOTH REGISTRY]
-
-    VERIFIED VILLAGE MANAGEMENT STAMP
-
-    Tip: Cross-check vehicle color & plate.'
+  m_text: "[OFFICIAL BOOTH REGISTRY]\nVERIFIED VILLAGE MANAGEMENT STAMP\nWARNING: Impostors may copy plates & cars\u2014cross-examine their job & lifestyle!"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c589e551f6306874d95794ea82827bcc, type: 2}
   m_sharedMaterial: {fileID: -6008103305281259610, guid: c589e551f6306874d95794ea82827bcc, type: 2}
@@ -423,7 +419,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Resident List
+  m_text: Village Resident Registry & Profiles
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c589e551f6306874d95794ea82827bcc, type: 2}
   m_sharedMaterial: {fileID: -6008103305281259610, guid: c589e551f6306874d95794ea82827bcc, type: 2}

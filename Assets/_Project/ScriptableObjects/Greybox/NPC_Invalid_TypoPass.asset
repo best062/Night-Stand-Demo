@@ -16,12 +16,24 @@ MonoBehaviour:
   portrait: {fileID: 0}
   status: 1
   anomalyData: {fileID: 0}
-  invalidReason: Village name misspelled on pass ('Night Stnad').
+  invalidReason: "Village name misspelled on pass ('Night Stnad' \u2014 unauthorized print)."
   normalDialogues: []
   houseNumber: 104/6
-  greetingDialogue: Evening officer, here's my temporary guest pass.
-  identityResponse: Prasert, visiting house 104/6.
-  purposeResponse: Dropping off a package for my friend.
+  greetingDialogue: Evening officer, got my printed guest pass right here!
+  identityResponse: Prasert, visiting house 104/6 in my Silver Hatchback, PR-5521.
+  identityFollowUps:
+  - questionPrompt: Ask Where He Got This Pass
+    npcAnswer: The guy on Marketplace emailed me a PDF to print myself... guess that's not official, huh?
+  - questionPrompt: Point Out 'Night Stnad' Spelling Error
+    npcAnswer: Oh crap, S-T-N-A-D! Yeah, that looks super amateur now that you point it out.
+  purposeResponse: Delivering second-hand textbooks a friend bought online.
+  purposeFollowUps:
+  - questionPrompt: Ask What's in the Cardboard Boxes
+    npcAnswer: "Old engineering and calculus textbooks\u2014nothing weird, I swear!"
+  alibiResponse: "I'm just a broke college student making a delivery, officer\u2014please just turn me back!"
+  alibiFollowUps: []
   suspiciousResponses:
-  - Wait, the office printed a typo on my pass? Sorry, I'll go get it fixed.
+  - What do you mean the header on my pass says 'NIGHT STNAD VILLAGE'?!
+  - Aw, the seller gave me a cheap photocopied pass with a spelling mistake!
+  - "I swear I didn't know it was invalid! Please don't eliminate me\u2014just DENY me!"
   suspiciousJumpscareClip: {fileID: 0}

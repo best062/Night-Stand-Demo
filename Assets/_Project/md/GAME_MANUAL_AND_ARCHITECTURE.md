@@ -59,7 +59,7 @@
 ## 2. รายละเอียดระบบทั้งหมดในโปรเจกต์ (System Architecture Breakdown)
 
 1. **Pre-Shift & Time/Wave System (`TimeWaveManager.cs`, `ShiftTerminalBox.cs`, `DigitalClockUI.cs`):**
-   - จัดการเวลาเริ่ม `17:30 น.` (รอตอกบัตร ID Card) -> เริ่มกะ `18:00 – 06:00 น.` แบ่งเป็น 3 Waves (Wave 1: 18:00–22:00, Wave 2: 22:00–02:00, Wave 3: 02:00–06:00)
+   - จัดการเวลาเริ่ม `17:30 น.` (เดินเวลา 15 วินาทีจริงถึง 18:00 น. แล้วหยุดรอตอกบัตร ID Card โดยไม่นับรวมในเวลากะหลัก) -> เริ่มกะหลัก **9 นาทีจริง (`540 วินาที`)** สำหรับเวลา `18:00 – 06:00 น.` แบ่งเป็น 3 Waves เท่ากัน Wave ละ 3 นาที (Wave 1: 18:00–22:00, Wave 2: 22:00–02:00, Wave 3: 02:00–06:00)
 2. **Dynamic Waypoint System (`VehicleWaypoint.cs`, `ShiftTerminalBox.cs`):**
    - Wave 1 แสดงกรอบนำสายตาจุดพื้นฐาน (`Front`, `DriverWindow`) ส่วน Wave 2–3 ซ่อนจุดพื้นฐานและแสดงเฉพาะจุดตรวจใหม่ (`BackSeat`, `Trunk`) รวมถึง Waypoint นำทางบนตู้ Terminal
 3. **Equipment, Holdable Documents & Dual Inspector (`EquipmentManager.cs`, `ItemInspectorController.cs`, `DocumentInteractable.cs`):**
@@ -76,7 +76,10 @@
    - **Ending 3 (Bad Ending - Infiltrated):** ถึง 06:00 น. และตอกบัตรออกงาน แต่มี Anomaly หลุดเข้าหมู่บ้าน
    - **Ending 4 (Good Ending - Shift Complete):** ถึง 06:00 น. และตอกบัตรออกงาน ไม่มี Anomaly หลุดเลย (และตรวจรถอย่างน้อย 1 คัน) พร้อมประเมินเกรด `S / A / B / C`
    - **Ending 5 (Secret Ending - Fired for Extreme Laziness):** ตอกบัตรเข้างานแล้วปล่อยเวลาไหลไปจนถึง 06:00 น. แล้วตอกบัตรออกงาน โดยไม่ทำหน้าที่ตัดสินใจรถเลยแม้แต่คันเดียว (`Allow + Deny + Eliminate == 0`) -> ถูกกรรมการหมู่บ้านไล่ออกทันทีเพราะขี้เกียจเกิน
-   - กด **`F1` (หรือ `~`)** เปิดหน้าต่าง Admin Panel เพื่อควบคุมทุกอย่างในเกมแบบเรียลไทม์ (และมี `NightSkyboxController` เปลี่ยนสีท้องฟ้าตามเวลา 17:30 – 06:00 น.)
+   - กดคีย์ลัดลับ **`Shift + F1`** (ไม่มีข้อความแสดงบน HUD) เพื่อเปิดหน้าต่าง Developer Admin Panel สำหรับควบคุมและทดสอบทุกอย่างในเกมแบบเรียลไทม์ (และมี `NightSkyboxController` เปลี่ยนสีท้องฟ้าตามเวลา 17:30 – 06:00 น.)
+7. **Pause & Settings Menu, Lighting & Audio (`GameSettingsManager.cs`, `SettingsMenuUI.cs`, `GreyboxAudioSynthesizer.cs`):**
+   - กด **`ESC` (หรือ `P`)** เปิดหน้าต่าง **Game Settings & Pause** (หยุดเวลา `Time.timeScale = 0` ชั่วคราว และบันทึกค่าลง `PlayerPrefs` อัตโนมัติ)
+   - ปรับแต่งได้ครบทั้ง **Master Volume**, **Night Ambience / BGM**, **Sound Effects (SFX)**, **Mouse Sensitivity**, **Invert Mouse Y**, **Field of View (FOV)**, **Camera Shake**, **Night Scene Brightness**, **Fullscreen / Windowed**, และ **VSync** พร้อมปุ่ม `Resume Shift`, `Reset Defaults`, `Restart Shift`, `Quit Game`
 
 ---
 

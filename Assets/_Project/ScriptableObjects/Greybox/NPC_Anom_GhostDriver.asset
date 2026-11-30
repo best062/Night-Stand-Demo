@@ -19,10 +19,19 @@ MonoBehaviour:
   invalidReason: 
   normalDialogues: []
   houseNumber: 108/1
-  greetingDialogue: '*Static* ...Let... us... in...'
-  identityResponse: '*Radio crackle* ...108/1... we live here...'
-  purposeResponse: '*Static* ...Going home...'
+  greetingDialogue: '*FM Static Crackle* ...Let... us... come... home...'
+  identityResponse: '*Tuning whine* ...House 108/1... nobody is in the seat... yet the pedal is pressed...'
+  identityFollowUps:
+  - questionPrompt: 'Speak Into Window: ''Who Is Steering This Car?'''
+    npcAnswer: '*Seatbelt clicks by itself* ...Nobody... and everybody...'
+  purposeResponse: '*Static* ...We crashed on Route 4 three winters ago... still driving home...'
+  purposeFollowUps:
+  - questionPrompt: Ask How Entry Pass Reached the Window
+    npcAnswer: '*Cold draft blows pass outward* ...Take it... before the frost burns your fingers...'
+  alibiResponse: '*Emergency broadcast tone plays faintly from the dashboard speakers*'
+  alibiFollowUps: []
   suspiciousResponses:
-  - '*Loud static screech*'
-  - '*Radio whispers: You shouldn''t have looked inside*'
-  suspiciousJumpscareClip: {fileID: 0}
+  - '*Ear-splitting static screech*'
+  - '*Radio whispers your exact breathing rhythm back to you*'
+  - '*DEAD CHANNEL VOICE: DO NOT LEAVE THE BOOTH ALONE AT 03:33 AM*'
+  suspiciousJumpscareClip: {fileID: 8300000, guid: 6212d3b71ddaf6a408e051fc5045eab2, type: 3}

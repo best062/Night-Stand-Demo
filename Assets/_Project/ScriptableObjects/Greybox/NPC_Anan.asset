@@ -19,8 +19,27 @@ MonoBehaviour:
   invalidReason: 
   normalDialogues: []
   houseNumber: 105/2
-  greetingDialogue: Evening! Busy night at the gate?
-  identityResponse: Anan Sukjai, house number 105/2.
-  purposeResponse: Just finished dinner with family.
-  suspiciousResponses: []
+  greetingDialogue: Evening officer! Chilly night out there at the booth, huh?
+  identityResponse: Anan Sukjai, house number 105/2. Blue Sedan, EF-9012.
+  identityFollowUps:
+  - questionPrompt: Ask Occupation & Family
+    npcAnswer: "Civil engineer\u2014mostly bridge and drainage projects. Live at 105/2 with my wife, two kids, and our Golden Retriever, Lucky."
+  - questionPrompt: Ask About Blueprint Tubes on Seat
+    npcAnswer: Yeah, rolled-up municipal overpass drawings for tomorrow morning's contractor briefing.
+  purposeResponse: Had a late site inspection blueprint review, then picked up batteries on the way back.
+  purposeFollowUps:
+  - questionPrompt: Ask Where Site Meeting Was
+    npcAnswer: Over at the municipal engineering office near Riverside District.
+  - questionPrompt: Ask If Anyone Else Is in the Car
+    npcAnswer: Nope, solo tonight. Kids had school so my wife stayed home with them.
+  alibiResponse: House 105/2 is the two-story place with the doghouse in the front yard.
+  alibiFollowUps:
+  - questionPrompt: Ask About Village Streetlights
+    npcAnswer: "Noticed one of the outer highway lamps flickering on my way up\u2014creepy vibe tonight."
+  - questionPrompt: Ask If He Left Earlier Today
+    npcAnswer: Left at 07:30 AM this morning; this is my first time coming back tonight.
+  suspiciousResponses:
+  - "Hey, easy there\u2014it's really me, Anan from 105/2!"
+  - My wife and two kids are asleep at home, and our Golden Retriever barks if I'm late.
+  - "Check both bumpers and plates if you want\u2014no scratches, clean Blue Sedan."
   suspiciousJumpscareClip: {fileID: 0}

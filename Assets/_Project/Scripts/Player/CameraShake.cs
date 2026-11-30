@@ -1,4 +1,5 @@
 using System.Collections;
+using NightStand.Core;
 using UnityEngine;
 
 namespace NightStand.Player
@@ -18,6 +19,10 @@ namespace NightStand.Player
 
         public void Shake(float duration, float intensity)
         {
+            if (GameSettingsManager.Instance != null && !GameSettingsManager.Instance.CameraShakeEnabled)
+            {
+                return;
+            }
             if (shakeCoroutine != null)
             {
                 StopCoroutine(shakeCoroutine);

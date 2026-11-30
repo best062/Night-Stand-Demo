@@ -19,8 +19,27 @@ MonoBehaviour:
   invalidReason: 
   normalDialogues: []
   houseNumber: 112/7
-  greetingDialogue: Good evening officer, cold night isn't it?
-  identityResponse: I'm Ploy Srisuk, living at house 112/7.
-  purposeResponse: Just got back from visiting my parents.
-  suspiciousResponses: []
+  greetingDialogue: Good evening officer! Brrr, foggy drive down from the north tonight.
+  identityResponse: I'm Ploy Srisuk, house 112/7. Cream Compact, plate PQ-8765.
+  identityFollowUps:
+  - questionPrompt: Ask Occupation & Work Routine
+    npcAnswer: "Freelance children's book illustrator\u2014I work from my studio room on the second floor of 112/7."
+  - questionPrompt: Ask Where Parents Live
+    npcAnswer: Up in Maple Town, about thirty kilometers north along the pine ridge road.
+  purposeResponse: Drove back from having dinner with my parents up in Maple Town.
+  purposeFollowUps:
+  - questionPrompt: Ask What She Brought Back
+    npcAnswer: Mom packed me two Tupperware boxes of cinnamon rolls and a knitted scarf.
+  - questionPrompt: Ask How Long the Drive Took
+    npcAnswer: Roughly forty minutes because I slowed down for the fog near the river bridge.
+  alibiResponse: House 112/7 has the little wooden mailbox painted with sunflowers.
+  alibiFollowUps:
+  - questionPrompt: Ask About Neighbor Rattana
+    npcAnswer: "Rattana at 115/3 runs Sunrise Bakery\u2014she actually gave me sourdough starter last Tuesday!"
+  - questionPrompt: Ask If She Already Entered Tonight
+    npcAnswer: No way, I left at 16:00 before your shift even started!
+  suspiciousResponses:
+  - Wait, why are you looking at me like that? I'm really Ploy from 112/7!
+  - Look, I have my Wacom drawing tablet right here in my messenger bag!
+  - "Please check the registry\u2014Cream Compact PQ-8765, everything matches."
   suspiciousJumpscareClip: {fileID: 0}

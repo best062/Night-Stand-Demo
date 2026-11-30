@@ -22,6 +22,7 @@ namespace NightStand.Core
         [SerializeField] private TMP_Text endingDescriptionText;
         [SerializeField] private TMP_Text statsSummaryText;
         [SerializeField] private Button restartButton;
+        [SerializeField] private Button mainMenuButton;
 
         [Header("Optional Dedicated Sub-Panels")]
         [SerializeField] private GameObject instantArrestPanel;
@@ -42,6 +43,11 @@ namespace NightStand.Core
             if (restartButton != null)
             {
                 restartButton.onClick.AddListener(RestartShift);
+            }
+
+            if (mainMenuButton != null)
+            {
+                mainMenuButton.onClick.AddListener(ReturnToMainMenu);
             }
 
             HideAllPanels();
@@ -74,11 +80,24 @@ namespace NightStand.Core
             {
                 restartButton.onClick.RemoveListener(RestartShift);
             }
+
+            if (mainMenuButton != null)
+            {
+                mainMenuButton.onClick.RemoveListener(ReturnToMainMenu);
+            }
         }
 
         public void RestartShift()
         {
             Time.timeScale = 1f;
+            TimeWaveManager.SkipTitleScreenOnce = true;
+            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        }
+
+        public void ReturnToMainMenu()
+        {
+            Time.timeScale = 1f;
+            TimeWaveManager.SkipTitleScreenOnce = false;
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
 
@@ -285,8 +304,18 @@ namespace NightStand.Core
                 RectTransform rt = restartButton.GetComponent<RectTransform>();
                 if (rt != null)
                 {
-                    rt.anchoredPosition = new Vector2(0f, -210f);
-                    rt.sizeDelta = new Vector2(240f, 50f);
+                    rt.anchoredPosition = mainMenuButton != null ? new Vector2(-130f, -210f) : new Vector2(0f, -210f);
+                    rt.sizeDelta = new Vector2(230f, 50f);
+                }
+            }
+
+            if (mainMenuButton != null)
+            {
+                RectTransform rt = mainMenuButton.GetComponent<RectTransform>();
+                if (rt != null)
+                {
+                    rt.anchoredPosition = new Vector2(130f, -210f);
+                    rt.sizeDelta = new Vector2(230f, 50f);
                 }
             }
         }
@@ -294,8 +323,8 @@ namespace NightStand.Core
         private string CalculateGrade(int mistakes)
         {
             if (mistakes == 0) return "S";
-            if (mistakes <= 1) return "A";
-            if (mistakes <= 3) return "B";
+            if (mistakes <= 2) return "A";
+            if (mistakes <= 4) return "B";
             return "C";
         }
 

@@ -19,8 +19,27 @@ MonoBehaviour:
   invalidReason: 
   normalDialogues: []
   houseNumber: 110/5
-  greetingDialogue: Evening! Long drive back tonight.
-  identityResponse: Thana Boonsri, house 110/5.
-  purposeResponse: Returning from a late shift at the warehouse.
-  suspiciousResponses: []
+  greetingDialogue: "Evening boss! Heater's blasting\u2014just got out of the cold-storage facility."
+  identityResponse: Thana Boonsri, house 110/5. Red Pickup, plate MN-4321.
+  identityFollowUps:
+  - questionPrompt: Ask Occupation & Shift Details
+    npcAnswer: "Supervisor at ColdBay Logistics\u2014we run -18\xB0C cold storage units. That's why I wear this insulated vest."
+  - questionPrompt: Ask If Anyone Else Drives His Truck
+    npcAnswer: Nobody's allowed to touch MN-4321. Though my teenage nephew Pete keeps begging to borrow my spare truck.
+  purposeResponse: Wrapped up inventory sign-off at the frozen logistics warehouse.
+  purposeFollowUps:
+  - questionPrompt: Ask What's in the Pickup Bed
+    npcAnswer: "Empty pallet straps and my yellow hard hat\u2014unloaded all cargo at the depot."
+  - questionPrompt: Ask What Time He Clocked Out
+    npcAnswer: Signed the night manifest about thirty-five minutes ago.
+  alibiResponse: "House 110/5\u2014got the red toolbox sitting beside my carport."
+  alibiFollowUps:
+  - questionPrompt: Ask About Truck Paint Color
+    npcAnswer: Factory Fire-Engine Red since the day I bought it. Never repainted.
+  - questionPrompt: Ask About Highway Conditions
+    npcAnswer: Misty as heck back there, glad you've got the new street lamps up.
+  suspiciousResponses:
+  - "Whoa, hold on guard\u2014it's Thana! Red Pickup MN-4321, same truck every night."
+  - You can still see frost on my work boots from ColdBay Warehouse #3.
+  - "Check my pass\u2014everything's valid. Don't mix me up with my troublemaker nephew!"
   suspiciousJumpscareClip: {fileID: 0}

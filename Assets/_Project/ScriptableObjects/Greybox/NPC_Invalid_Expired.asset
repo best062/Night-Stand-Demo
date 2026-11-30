@@ -19,9 +19,25 @@ MonoBehaviour:
   invalidReason: Entry pass expired last week.
   normalDialogues: []
   houseNumber: 103/9
-  greetingDialogue: Good evening, here to visit my brother.
-  identityResponse: Kittipong, visiting house 103/9. Wait... is my pass expired?
-  purposeResponse: Just dropping off some medicine.
+  greetingDialogue: Good evening officer, quick stop to drop off fever medicine.
+  identityResponse: Kittipong, guest pass for house 103/9. Everything should be fine... I think?
+  identityFollowUps:
+  - questionPrompt: Ask When Pass Was Issued
+    npcAnswer: "Uh... my brother got it stamped at the management office a couple weeks back. Wait\u2014did it expire already?"
+  - questionPrompt: Ask Relationship to Resident
+    npcAnswer: "Just an outside visitor\u2014I don't live inside the village permanently."
+  purposeResponse: Bringing cough syrup and soup to my brother's place.
+  purposeFollowUps:
+  - questionPrompt: Ask Where He Bought the Medicine
+    npcAnswer: "CarePlus 24-Hour Pharmacy downtown\u2014actually saw Ms. Malai behind the counter."
+  - questionPrompt: Ask If He Can Renew Tonight
+    npcAnswer: Management office is closed till morning, so I guess my pass isn't valid tonight.
+  alibiResponse: "Rules are rules, officer\u2014if the pass is expired, just deny me entry and I'll drive back."
+  alibiFollowUps:
+  - questionPrompt: Verify He Is Unarmed Civilian
+    npcAnswer: Completely unarmed! Just soup and pharmacy bags!
   suspiciousResponses:
-  - Oh no, I forgot to renew my visitor pass! Please don't shoot, just let me turn back.
+  - Huh? Let me see the date on that pass... Last week?!
+  - Oh man, I grabbed last month's expired visitor card from my glovebox!
+  - "Whoa, easy! I'm just a forgetful visitor\u2014press DENY and I'll turn around peacefully!"
   suspiciousJumpscareClip: {fileID: 0}

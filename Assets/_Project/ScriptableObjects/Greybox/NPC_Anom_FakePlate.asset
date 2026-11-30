@@ -19,10 +19,21 @@ MonoBehaviour:
   invalidReason: 
   normalDialogues: []
   houseNumber: 101/4
-  greetingDialogue: Hurry up and open the gate...
-  identityResponse: I'm... Somchai, house 101/4. Stop asking questions.
-  purposeResponse: Going home... just let me in.
+  greetingDialogue: Hurry up and open the gate... don't bother walking behind my car.
+  identityResponse: I'm... Somchai, house 101/4. Front plate says AB-1234, no need to check the back.
+  identityFollowUps:
+  - questionPrompt: Ask Why Car Is Dark Red Instead of White
+    npcAnswer: Streetlight glare makes White look Dark Red! Check your eyes, guard!
+  - questionPrompt: Ask What Subject Somchai Used to Teach
+    npcAnswer: Uh... gym? History? Who cares, I'm retired!
+  purposeResponse: Going home... just lift the barrier now.
+  purposeFollowUps:
+  - questionPrompt: Ask Why Rear Plate Reads XX-9999
+    npcAnswer: ...You walked to the rear bumper?! Stay inside your booth!
+  alibiResponse: "101/4 is right past this gate\u2014open it before I lose my patience."
+  alibiFollowUps: []
   suspiciousResponses:
   - Maybe the rear plate fell off! Mind your own business!
-  - OPEN THE GATE NOW!!
-  suspiciousJumpscareClip: {fileID: 0}
+  - Why did you walk behind my trunk?! XX-9999 is none of your concern!
+  - OPEN THE GATE NOW OR I'LL RAM THROUGH IT!!
+  suspiciousJumpscareClip: {fileID: 8300000, guid: 6212d3b71ddaf6a408e051fc5045eab2, type: 3}

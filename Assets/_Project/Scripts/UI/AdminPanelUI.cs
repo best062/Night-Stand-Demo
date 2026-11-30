@@ -13,7 +13,7 @@ using UnityEngine.UI;
 namespace NightStand.UI
 {
     /// <summary>
-    /// หน้าต่าง Admin / Debug Control Panel (กด F1 เพื่อเปิด/ปิด)
+    /// หน้าต่าง Admin / Debug Control Panel แบบซ่อน (กด Shift + F1 เพื่อเปิด/ปิด)
     /// สำหรับปรับเวลา Wave, เสกรถแต่ละประเภท, ปลดล็อกอุปกรณ์, ทดสอบ Jumpscare และทริกเกอร์ฉากจบได้ทันที
     /// </summary>
     public class AdminPanelUI : MonoBehaviour
@@ -63,10 +63,22 @@ namespace NightStand.UI
 
         private void Update()
         {
-            if (Keyboard.current != null &&
-                (Keyboard.current.f1Key.wasPressedThisFrame || Keyboard.current.backquoteKey.wasPressedThisFrame))
+            if (MainMenuUI.Instance != null && MainMenuUI.Instance.IsTitleActive)
             {
-                SetOpen(!IsOpen);
+                return;
+            }
+
+            if (Keyboard.current != null)
+            {
+                bool shiftHeld = Keyboard.current.leftShiftKey.isPressed || Keyboard.current.rightShiftKey.isPressed;
+                if (shiftHeld && Keyboard.current.f1Key.wasPressedThisFrame)
+                {
+                    SetOpen(!IsOpen);
+                }
+                else if (IsOpen && Keyboard.current.escapeKey.wasPressedThisFrame)
+                {
+                    SetOpen(false);
+                }
             }
 
             if (IsOpen)

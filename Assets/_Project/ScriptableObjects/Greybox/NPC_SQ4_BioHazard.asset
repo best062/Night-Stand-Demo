@@ -21,8 +21,12 @@ MonoBehaviour:
   houseNumber: 108/1
   greetingDialogue: '*Coughing black fluid* ...Open... the barrier...'
   identityResponse: I live at... 108/1... let me inside...
+  identityFollowUps: []
   purposeResponse: Coming back from... the quarantine zone...
+  purposeFollowUps: []
+  alibiResponse: 
+  alibiFollowUps: []
   suspiciousResponses:
   - '*Gurgling screech* WE NEED HOSTS!'
   - OPEN IT!!
-  suspiciousJumpscareClip: {fileID: 0}
+  suspiciousJumpscareClip: {fileID: 8300000, guid: 6212d3b71ddaf6a408e051fc5045eab2, type: 3}

@@ -12,40 +12,62 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4249e70d1efb1254fbf93acc23e632f9, type: 3}
   m_Name: ResidentList_Doc
   m_EditorClassIdentifier: Assembly-CSharp::NightStand.Data.DocumentDataSO
-  documentTitle: Resident List
+  documentTitle: Village Resident Registry & Profiles
   documentType: 0
   documentSprite: {fileID: 0}
-  bodyText: 'Verify driver name, house number, and license plate before opening the gate:'
+  bodyText: 'Verify plate, vehicle color, AND cross-question driver occupation/lifestyle for verbal contradictions:'
   residentRecords:
   - residentName: Somchai Jaidee
     houseNumber: 101/4
     licensePlate: AB-1234
     vehicleInfo: White Sedan
+    profileNote: Retired Math Teacher, lives alone, severe seafood allergy
   - residentName: Wipa Raksangob
     houseNumber: 102/8
     licensePlate: CD-5678
     vehicleInfo: Black SUV
+    profileNote: ER Nurse at St. Mary Hospital, lives with husband
   - residentName: Anan Sukjai
     houseNumber: 105/2
     licensePlate: EF-9012
     vehicleInfo: Blue Sedan
+    profileNote: Civil Engineer, married w/ 2 kids, owns Golden Retriever
   - residentName: Nida Chaiyaporn
     houseNumber: 108/1
     licensePlate: GH-3456
     vehicleInfo: Silver Hatchback
+    profileNote: Accountant, strict lifelong vegan (never carries meat)
   - residentName: Thana Boonsri
     houseNumber: 110/5
     licensePlate: MN-4321
     vehicleInfo: Red Pickup
+    profileNote: Cold-Storage Warehouse Supervisor, night shift
   - residentName: Ploy Srisuk
     houseNumber: 112/7
     licensePlate: PQ-8765
     vehicleInfo: Cream Compact
-  hiddenBackClueText: '[OFFICIAL BOOTH REGISTRY]
-
-    VERIFIED VILLAGE MANAGEMENT STAMP
-
-    Tip: Cross-check vehicle color & plate.'
+    profileNote: Freelance Illustrator, parents live in Maple Town (North)
+  - residentName: Rattana Preecha
+    houseNumber: 115/3
+    licensePlate: RS-2468
+    vehicleInfo: Yellow Hatchback
+    profileNote: Owner of 'Sunrise Bakery' (closes 19:30), bakes bread
+  - residentName: Kavin Wattana
+    houseNumber: 118/9
+    licensePlate: TK-1357
+    vehicleInfo: Brown SUV
+    profileNote: Corporate Lawyer, lives alone, strict non-smoker (asthma)
+  - residentName: Malai Chanthara
+    houseNumber: 120/2
+    licensePlate: BN-9753
+    vehicleInfo: Navy Sedan
+    profileNote: 24-Hour Pharmacist, 2-story corner house by Oak Park
+  - residentName: Suriya Detphol
+    houseNumber: 124/6
+    licensePlate: WL-8642
+    vehicleInfo: Orange Coupe
+    profileNote: Jazz Guitarist at Blue Note Lounge, carries guitar case
+  hiddenBackClueText: "[OFFICIAL BOOTH REGISTRY]\nVERIFIED VILLAGE MANAGEMENT STAMP\nWARNING: Impostors may copy plates & cars\u2014cross-examine their job & lifestyle!"
   isSideQuestDocument: 0
   isFakeDocument: 0
   linkedQuestId: 

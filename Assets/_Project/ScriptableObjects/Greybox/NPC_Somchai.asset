@@ -19,8 +19,27 @@ MonoBehaviour:
   invalidReason: 
   normalDialogues: []
   houseNumber: 101/4
-  greetingDialogue: Good evening officer. I'm Somchai, heading home.
-  identityResponse: My name is Somchai Jaidee. I live at house 101/4.
-  purposeResponse: Just got back from grocery shopping.
-  suspiciousResponses: []
+  greetingDialogue: "Good evening, officer. Quiet breeze tonight\u2014just heading back to 101/4."
+  identityResponse: Somchai Jaidee, house 101/4. Driving my old White Sedan, plate AB-1234.
+  identityFollowUps:
+  - questionPrompt: Ask Occupation & Household
+    npcAnswer: "I'm a retired high-school math teacher. Live alone at 101/4\u2014quiet house, just my books and kettle."
+  - questionPrompt: Ask About Dietary / Personal Habits
+    npcAnswer: "Gotta read food labels carefully at the store\u2014I have a nasty seafood allergy, even shrimp paste sets it off."
+  purposeResponse: Stopped by the 24-hour supermarket for milk, tea leaves, and reading glasses.
+  purposeFollowUps:
+  - questionPrompt: Ask What's in the Grocery Bags
+    npcAnswer: Just carton milk, jasmine tea, and apples in a paper bag on the passenger seat. No meat or fish.
+  - questionPrompt: Ask Exact Time & Route
+    npcAnswer: Left Central Mart around twenty minutes ago and drove straight up Route 4.
+  alibiResponse: "The porch light at 101/4 is on a timer\u2014should already be glowing near the front gate."
+  alibiFollowUps:
+  - questionPrompt: Ask About Next-Door Neighbors
+    npcAnswer: Nurse Wipa at 102/8 usually gets home late from St. Mary Hospital too.
+  - questionPrompt: Mention Strange Impostors Tonight
+    npcAnswer: Lord, really? Keep that gate locked tight then, officer. Glad you're double-checking us.
+  suspiciousResponses:
+  - Is something wrong, officer? I've lived at 101/4 since I retired from teaching.
+  - "Check the Resident Registry on your desk\u2014AB-1234, White Sedan, Somchai Jaidee."
+  - Take your time, son. Better safe than sorry with the weird rumors lately.
   suspiciousJumpscareClip: {fileID: 0}

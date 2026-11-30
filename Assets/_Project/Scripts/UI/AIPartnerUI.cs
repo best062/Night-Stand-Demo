@@ -122,6 +122,12 @@ namespace NightStand.UI
 
         private void HandlePartnerMessage(string message)
         {
+            if (MainMenuUI.Instance != null && MainMenuUI.Instance.IsTitleActive)
+            {
+                if (radioBannerRoot != null) radioBannerRoot.SetActive(false);
+                return;
+            }
+
             if (radioMessageText != null)
             {
                 radioMessageText.text = $"[AI Partner]: {message}";

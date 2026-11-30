@@ -19,10 +19,21 @@ MonoBehaviour:
   invalidReason: 
   normalDialogues: []
   houseNumber: 105/2
-  greetingDialogue: Nothing to see here. Let me pass.
-  identityResponse: Anan Sukjai, house 105/2.
-  purposeResponse: Just bought groceries... normal night.
+  greetingDialogue: Evening officer... keep your flashlight pointed away from my front grille, okay?
+  identityResponse: Anan Sukjai, house 105/2. Blue Sedan EF-9012.
+  identityFollowUps:
+  - questionPrompt: Ask Name of Family Dog at 105/2
+    npcAnswer: Dog? The dog won't stop barking at me through the window anymore...
+  - questionPrompt: Ask Why Hands Are Shaking on the Wheel
+    npcAnswer: Just cold! Turn the green light on!
+  purposeResponse: Just bought groceries... hit a pothole on the dark highway, that's all.
+  purposeFollowUps:
+  - questionPrompt: Ask About Fresh Blood on Front Bumper
+    npcAnswer: I told you, a crate of overripe tomatoes burst on Route 4!
+  alibiResponse: Just let me park inside my garage and hose the hood down...
+  alibiFollowUps: []
   suspiciousResponses:
-  - That red stain on the bumper? Just... tomato sauce.
-  - Don't look at the front of my car!
-  suspiciousJumpscareClip: {fileID: 0}
+  - That red splatter on the bumper? Just... spilled tomato sauce.
+  - Stop shining light on the hood! Whatever stood in the road wasn't human anyway!
+  - "*Eyes dilate black* IT CLIMBED INTO THE ENGINE\u2014LET US BOTH INSIDE!!"
+  suspiciousJumpscareClip: {fileID: 8300000, guid: 6212d3b71ddaf6a408e051fc5045eab2, type: 3}

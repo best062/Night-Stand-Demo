@@ -19,8 +19,27 @@ MonoBehaviour:
   invalidReason: 
   normalDialogues: []
   houseNumber: 102/8
-  greetingDialogue: Hello guard, coming back from night shift.
-  identityResponse: Wipa Raksangob, house 102/8.
-  purposeResponse: Returning home from the hospital.
-  suspiciousResponses: []
+  greetingDialogue: '*Yawns softly* Good evening guard, finally clocked out from the ER.'
+  identityResponse: Wipa Raksangob, house 102/8. Black SUV, plate CD-5678.
+  identityFollowUps:
+  - questionPrompt: Ask Hospital & Department
+    npcAnswer: Emergency Room nurse at St. Mary Hospital downtown. Been working there nine years.
+  - questionPrompt: Ask Who Lives at 102/8
+    npcAnswer: "Just me and my husband\u2014he's probably asleep on the couch waiting for me."
+  purposeResponse: Double triage shift at St. Mary Hospital. My feet are killing me.
+  purposeFollowUps:
+  - questionPrompt: Ask Why Returning So Late
+    npcAnswer: Two ambulance transfers came in right before handover, so I stayed an extra hour to chart.
+  - questionPrompt: Ask What's Inside the SUV
+    npcAnswer: Just my medical duffle bag, a thermos of black coffee, and a spare coat.
+  alibiResponse: Mr. Somchai over at 101/4 waved to me this morning when I backed out of the driveway.
+  alibiFollowUps:
+  - questionPrompt: Ask About Rental Car Repair
+    npcAnswer: Oh, my SUV's brakes were serviced last month, so I'm back in my registered Black SUV CD-5678 tonight.
+  - questionPrompt: Ask If Anyone Followed Her
+    npcAnswer: Road behind me looked empty, just heavy fog near the highway turnoff.
+  suspiciousResponses:
+  - Officer, I still have my St. Mary Hospital nurse badge clipped to my scrubs.
+  - My husband called ten minutes ago asking why I wasn't through the gate yet.
+  - "Look, check my pass and the registry\u2014everything is completely legitimate."
   suspiciousJumpscareClip: {fileID: 0}

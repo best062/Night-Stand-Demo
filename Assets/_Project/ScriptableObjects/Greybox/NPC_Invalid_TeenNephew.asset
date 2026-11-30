@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f181289b2b9606848af415be4b0fd315, type: 3}
+  m_Name: NPC_Invalid_TeenNephew
+  m_EditorClassIdentifier: Assembly-CSharp::NightStand.Data.NPCDataSO
+  npcName: Thana Boonsri (Voice Cracking)
+  portrait: {fileID: 0}
+  status: 1
+  anomalyData: {fileID: 0}
+  invalidReason: Teenage nephew driving unregistered spare pickup (MN-4320) pretending to be Thana!
+  normalDialogues: []
+  houseNumber: 110/5
+  greetingDialogue: '*Clears throat deeply* Uh, evening fellow adult! Totally Thana Boonsri here!'
+  identityResponse: Yep! Thana Boonsri, house 110/5! Look at my Red Pickup... uh, plate MN-4320!
+  identityFollowUps:
+  - questionPrompt: Ask Exact Warehouse Temperature & Role
+    npcAnswer: Uh... ColdBay Warehouse is... super hot? Wait no, cold! Like... zero degrees? Okay I'm sweating!
+  - questionPrompt: Ask Why His Voice Sounds 19 Years Old
+    npcAnswer: "*Voice cracks* Puberty\u2014I mean laryngitis! From yelling at forklifts!"
+  purposeResponse: Just came back from... doing adult warehouse stuff! Freezing cold!
+  purposeFollowUps:
+  - questionPrompt: Ask About Boba Tea Cups in Cupholder
+    npcAnswer: Uncle Thana LOVES brown sugar boba with extra cheese foam... doesn't he?!
+  - questionPrompt: Point Out Plate Says MN-4320, Not MN-4321
+    npcAnswer: "Oh god, this is his unregistered farm spare! Please don't shoot me, I'm just a dumb kid\u2014hit DENY!"
+  alibiResponse: Uncle Thana's gonna ground me until 2030 if you call him...
+  alibiFollowUps:
+  - questionPrompt: Verify He's Human, Not an Anomaly
+    npcAnswer: Flesh and blood college freshman! Check my student ID! Just turn me back with the Red Button!
+  suspiciousResponses:
+  - Uh... why are you staring at the last digit of my plate?! MN-4320 vs MN-4321?!
+  - "OKAY STOP! PUT THE GUN DOWN! I'M PETE\u2014UNCLE THANA'S 19-YEAR-OLD NEPHEW!!"
+  - I'm 100% human, I swear on my life! I snuck his spare truck out to buy boba for a date! Just press DENY!
+  suspiciousJumpscareClip: {fileID: 0}

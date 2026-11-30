@@ -94,7 +94,7 @@ namespace NightStand.Vehicle
 
             bool shouldShowMarker = isBasicWaypoint
                 ? currentWave == GameWave.Wave1
-                : currentWave == unlockWave;
+                : (int)currentWave >= (int)unlockWave;
 
             markerVisual.SetActive(shouldShowMarker);
         }

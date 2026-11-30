@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ebfce2d30650edc4481638a14c8142ff, type: 3}
+  m_Name: Vehicle_Anom_Verbal_NoonSunRattana
+  m_EditorClassIdentifier: Assembly-CSharp::NightStand.Data.VehicleDataSO
+  frontLicensePlate: RS-2468
+  rearLicensePlate: RS-2468
+  vehicleModel: Hatchback
+  vehicleColorName: Yellow
+  vehicleColor: {r: 0.92, g: 0.78, b: 0.18, a: 1}
+  npcData: {fileID: 11400000, guid: ca402850d6621ad4ea4c528f4ab5b411, type: 2}
+  isVehicleAnomaly: 0
+  anomalyCategory: 1
+  vehicleAnomalyData: {fileID: 0}

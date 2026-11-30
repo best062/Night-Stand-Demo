@@ -472,7 +472,27 @@ namespace NightStand.Core
                 {
                     CompleteQuest(ActiveSideQuest);
                 }
+                else
+                {
+                    FailActiveSideQuest($"Suspect vehicle ({vehicle.FrontLicensePlate}) was mishandled!");
+                }
             }
+        }
+
+        public void FailActiveSideQuest(string reason)
+        {
+            if (ActiveSideQuest == null)
+            {
+                return;
+            }
+
+            QuestDataSO failedQuest = ActiveSideQuest;
+            ActiveSideQuest = null;
+            completedQuestIds.Add(failedQuest.QuestId);
+
+            PlayRadioClip(radioMessageClip);
+            OnQuestCompleted?.Invoke(failedQuest);
+            ShowSystemNotice($"[SIDE QUEST FAILED] '{failedQuest.QuestTitle}': {reason}");
         }
 
         private void GrantQuestRewards(QuestDataSO quest)

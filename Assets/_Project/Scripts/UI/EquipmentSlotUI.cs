@@ -14,10 +14,13 @@ namespace NightStand.UI
         [SerializeField] private EquipmentManager equipmentManager;
         [SerializeField] private TMP_Text activeItemNameText;
         [SerializeField] private Image[] slotBackgrounds;
+        [SerializeField] private Image[] slotAccentBars;
 
         [Header("Colors")]
-        [SerializeField] private Color normalSlotColor = new Color(0.15f, 0.15f, 0.15f, 0.7f);
-        [SerializeField] private Color selectedSlotColor = new Color(0.95f, 0.75f, 0.2f, 0.9f);
+        [SerializeField] private Color normalSlotColor = new Color(0.08f, 0.10f, 0.14f, 0.82f);
+        [SerializeField] private Color selectedSlotColor = new Color(0.16f, 0.24f, 0.34f, 0.96f);
+        [SerializeField] private Color normalAccentColor = new Color(0.28f, 0.32f, 0.38f, 0.5f);
+        [SerializeField] private Color selectedAccentColor = new Color(1f, 0.82f, 0.22f, 1f);
 
         private void Awake()
         {
@@ -43,13 +46,21 @@ namespace NightStand.UI
             }
         }
 
+        private void Start()
+        {
+            if (equipmentManager != null)
+            {
+                HandleEquipmentChanged(equipmentManager.CurrentSlotIndex, equipmentManager.CurrentItem);
+            }
+        }
+
         private void HandleEquipmentChanged(int slotIndex, EquipmentItemBase item)
         {
             if (activeItemNameText != null)
             {
                 if (equipmentManager != null && equipmentManager.HeldDocument != null)
                 {
-                    activeItemNameText.text = $"Holding: {equipmentManager.HeldDocument.DocumentTitle} ([Click] Read | [G/F] Inspect | [Q] Put Down)";
+                    activeItemNameText.text = $"Holding: {equipmentManager.HeldDocument.DocumentTitle}  <size=80%><color=#A8D0E6>([Click] Read | [G/F] Inspect | [Q] Put Down)</color></size>";
                 }
                 else
                 {
@@ -57,13 +68,27 @@ namespace NightStand.UI
                 }
             }
 
+            bool holdingDoc = equipmentManager != null && equipmentManager.HeldDocument != null;
+            int highlightedIndex = holdingDoc ? -1 : slotIndex;
+
             if (slotBackgrounds != null)
             {
                 for (int i = 0; i < slotBackgrounds.Length; i++)
                 {
                     if (slotBackgrounds[i] != null)
                     {
-                        slotBackgrounds[i].color = i == slotIndex ? selectedSlotColor : normalSlotColor;
+                        slotBackgrounds[i].color = i == highlightedIndex ? selectedSlotColor : normalSlotColor;
+                    }
+                }
+            }
+
+            if (slotAccentBars != null)
+            {
+                for (int i = 0; i < slotAccentBars.Length; i++)
+                {
+                    if (slotAccentBars[i] != null)
+                    {
+                        slotAccentBars[i].color = i == highlightedIndex ? selectedAccentColor : normalAccentColor;
                     }
                 }
             }

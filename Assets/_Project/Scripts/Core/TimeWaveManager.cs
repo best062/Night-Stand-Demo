@@ -6,21 +6,21 @@ using UnityEngine.Events;
 namespace NightStand.Core
 {
     /// <summary>
-    /// จัดการเวลาในเกม (18:00 - 06:00 น.) ภายในเวลาจริง 5.5 นาที และแจ้งเตือนเมื่อเปลี่ยน Wave
+    /// จัดการเวลาในเกม (18:00 - 06:00 น.) ภายในเวลาจริง 9 นาที (ไม่นับช่วงรอก่อนตอกบัตร 17:30 - 18:00 น.) และแจ้งเตือนเมื่อเปลี่ยน Wave
     /// </summary>
     public class TimeWaveManager : MonoBehaviour
     {
         private const int StartHour = 18;
         private const float TotalInGameMinutes = 12f * 60f; // 18:00 -> 06:00 = 720 นาทีในเกม
-        private const float Wave2StartInGameMinutes = 4f * 60f; // 22:00 (ผ่านไป 4 ชม.)
-        private const float Wave3StartInGameMinutes = 8f * 60f; // 02:00 (ผ่านไป 8 ชม.)
+        private const float Wave2StartInGameMinutes = 4f * 60f; // 22:00 (ผ่านไป 4 ชม. = นาทีที่ 3)
+        private const float Wave3StartInGameMinutes = 8f * 60f; // 02:00 (ผ่านไป 8 ชม. = นาทีที่ 6)
 
         [Header("Shift Settings")]
-        [Tooltip("ระยะเวลาช่วงก่อนเข้างาน 17:30 - 18:00 น. (วินาทีจริง) เมื่อครบแล้วเวลาจะหยุดรอให้ตอกบัตร")]
+        [Tooltip("ระยะเวลาช่วงก่อนเข้างาน 17:30 - 18:00 น. (วินาทีจริง) ไม่นับรวมในเวลาเล่นกะหลัก 9 นาที")]
         [SerializeField, Min(1f)] private float preShiftDurationSeconds = 15f;
 
-        [Tooltip("ระยะเวลา 1 กะหลัก 18:00 - 06:00 น. ในเวลาจริง (วินาที) ค่าเริ่มต้น 5.5 นาที = 330 วินาที")]
-        [SerializeField] private float shiftDurationSeconds = 330f;
+        [Tooltip("ระยะเวลา 1 กะหลัก 18:00 - 06:00 น. ในเวลาจริง (วินาที) ค่ามาตรฐาน 9 นาที = 540 วินาที (Wave ละ 3 นาที)")]
+        [SerializeField] private float shiftDurationSeconds = 540f;
 
         [SerializeField] private bool autoStartOnPlay = true;
         [Tooltip("เริ่มเกมที่เวลา 17:30 น. นับเวลาเดินไปถึง 18:00 น. แล้วหยุดรอตอกบัตรก่อนเริ่มเกมหลัก")]
@@ -44,6 +44,17 @@ namespace NightStand.Core
         public event Action OnShiftClockedIn;
         public event Action OnClockInRequired;
         public event Action OnClockOutRequired;
+
+        /// <summary>
+        /// ใช้ข้ามหน้าจอ Title Screen ชั่วคราวเมื่อกดปุ่ม Restart Shift เพื่อเริ่มกะใหม่ที่ 17:30 น. ทันที
+        /// </summary>
+        public static bool SkipTitleScreenOnce { get; set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticState()
+        {
+            SkipTitleScreenOnce = false;
+        }
 
         public GameWave CurrentWave { get; private set; } = GameWave.Wave1;
         public int CurrentHour { get; private set; } = 17;

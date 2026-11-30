@@ -19,10 +19,19 @@ MonoBehaviour:
   invalidReason: 
   normalDialogues: []
   houseNumber: 102/8
-  greetingDialogue: Evening officer, please open up.
-  identityResponse: Wipa Raksangob, house 102/8.
-  purposeResponse: Returning from night shift.
+  greetingDialogue: Evening officer, fog looked strangely crimson on my whole drive up.
+  identityResponse: Wipa Raksangob, house 102/8. Black SUV, plate CD-5678.
+  identityFollowUps:
+  - questionPrompt: Ask Why Headlight Beams Are Crimson Red
+    npcAnswer: From inside the cabin they looked pale... wait, why is the asphalt glowing red in front of me?
+  purposeResponse: Returning from night shift... though my dashboard gauges are reading backwards.
+  purposeFollowUps:
+  - questionPrompt: Ask If SUV Electronics Were Tampered With
+    npcAnswer: All radio stations only broadcast a low heartbeat since midnight...
+  alibiResponse: Even when I turn the ignition key off, the headlights stay wide awake.
+  alibiFollowUps: []
   suspiciousResponses:
-  - Red headlights? I didn't notice anything strange.
-  - Please let me drive through.
+  - "Blood-red headlights? No, standard halogen bulbs\u2014why are you backing away?"
+  - The steering wheel locked itself toward the village gate...
+  - '*Horn blares a low distorted chord* LET THE LANTERNS BLEED THROUGH.'
   suspiciousJumpscareClip: {fileID: 0}

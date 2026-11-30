@@ -12,16 +12,28 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f181289b2b9606848af415be4b0fd315, type: 3}
   m_Name: NPC_Invalid_Unregistered
   m_EditorClassIdentifier: Assembly-CSharp::NightStand.Data.NPCDataSO
-  npcName: Wipa Raksangob
+  npcName: Ms. Dao (Unregistered Rental)
   portrait: {fileID: 0}
   status: 1
   anomalyData: {fileID: 0}
-  invalidReason: Rental car plate not registered in Resident List.
+  invalidReason: Rental car plate LM-2044 not registered in Resident List.
   normalDialogues: []
   houseNumber: 102/8
-  greetingDialogue: Hello, I'm driving a rental car tonight.
-  identityResponse: Wipa Raksangob, house 102/8. My black SUV is in the repair shop.
-  purposeResponse: Heading home to rest.
+  greetingDialogue: Hello guard! Driving a loaner sedan from the dealership tonight.
+  identityResponse: Visiting Wipa Raksangob's house at 102/8 in a green loaner car, plate LM-2044.
+  identityFollowUps:
+  - questionPrompt: Ask Why Plate LM-2044 Isn't Listed
+    npcAnswer: "It's a courtesy car from City Auto Repair\u2014nobody filed the temporary plate form before 17:00!"
+  - questionPrompt: Ask Who She Works With
+    npcAnswer: Nurse colleague of Wipa at St. Mary Hospital.
+  purposeResponse: Heading in to drop off hospital shift rosters for Wipa.
+  purposeFollowUps:
+  - questionPrompt: Ask Why Not Wait Outside Gate
+    npcAnswer: "Yeah, you're right\u2014I can just text Wipa to meet me outside tomorrow."
+  alibiResponse: "I know checkpoint protocol forbids unregistered plates\u2014totally my fault."
+  alibiFollowUps: []
   suspiciousResponses:
-  - I forgot to register this rental plate at the office! I'll turn around.
+  - "Wait\u2014temporary loaner plates have to be pre-registered on the Resident List?"
+  - Shoot, LM-2044 isn't on your clipboard at all! Wipa forgot to call the gate!
+  - Sorry officer, don't shoot! Hand my pass back and press DENY, I'll U-turn right out.
   suspiciousJumpscareClip: {fileID: 0}

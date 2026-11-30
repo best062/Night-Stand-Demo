@@ -18,31 +18,39 @@ namespace NightStand.Vehicle
         [Tooltip("จุดจอดรอคิวด้านหลังรถคันหน้า (จอดรอได้สูงสุด 1 คัน)")]
         [SerializeField] private Transform queueWaitPoint;
 
-        [Header("Waiting Car Behind Probability (Per 20 In-Game Mins)")]
-        [SerializeField, Range(0f, 100f)] private float wave1WaitCarChancePercent = 1f;
-        [SerializeField, Range(0f, 100f)] private float wave2WaitCarChancePercent = 10f;
-        [SerializeField, Range(0f, 100f)] private float wave3WaitCarChancePercent = 25f;
+        [Header("Waiting Car Behind Probability (Per 20 In-Game Mins = Every 15s)")]
+        [SerializeField, Range(0f, 100f)] private float wave1WaitCarChancePercent = 14f;
+        [SerializeField, Range(0f, 100f)] private float wave2WaitCarChancePercent = 26f;
+        [SerializeField, Range(0f, 100f)] private float wave3WaitCarChancePercent = 38f;
 
         [Header("Vehicle Data Pool")]
         [SerializeField] private List<VehicleDataSO> vehiclePool = new List<VehicleDataSO>();
 
-        [Header("Spawn Probabilities (Relative Weights)")]
-        [Tooltip("โอกาสออก Normal_Valid (ควรสูงที่สุด)")]
-        [SerializeField, Min(0f)] private float normalValidWeight = 60f;
-
-        [Tooltip("โอกาสออก Anomaly (รองลงมาตาม Wave)")]
-        [SerializeField, Min(0f)] private float anomalyWeight = 30f;
-
-        [Tooltip("โอกาสออก Normal_Invalid (น้อยที่สุด)")]
+        [Header("Wave 1 Spawn Weights (18:00 - 22:00 : Warm-Up)")]
+        [Tooltip("โอกาสออก Normal_Valid ใน Wave 1")]
+        [SerializeField, Min(0f)] private float normalValidWeight = 70f;
+        [Tooltip("โอกาสออก Anomaly ใน Wave 1")]
+        [SerializeField, Min(0f)] private float anomalyWeight = 20f;
+        [Tooltip("โอกาสออก Normal_Invalid ใน Wave 1")]
         [SerializeField, Min(0f)] private float normalInvalidWeight = 10f;
 
-        [Header("Timing & Queue (Randomized Rest Interval Between Cars)")]
+        [Header("Wave 2 & Wave 3 Dynamic Weight Progression")]
+        [SerializeField, Min(0f)] private float wave2ValidWeight = 50f;
+        [SerializeField, Min(0f)] private float wave2AnomalyWeight = 36f;
+        [SerializeField, Min(0f)] private float wave2InvalidWeight = 14f;
+        [SerializeField, Min(0f)] private float wave3ValidWeight = 32f;
+        [SerializeField, Min(0f)] private float wave3AnomalyWeight = 52f;
+        [SerializeField, Min(0f)] private float wave3InvalidWeight = 16f;
+
+        [Header("Timing & Queue (Balanced for 9-Minute Shift)")]
         [SerializeField] private bool spawnOnStart = true;
-        [Tooltip("เวลาพักขั้นต่ำก่อนที่รถคันถัดไปจะขับเข้ามา (วินาทีจริง) กรณีไม่มีรถจอดรอคิวต่อท้าย")]
-        [SerializeField, Min(1f)] private float minRestDelayBetweenVehicles = 5.0f;
-        [Tooltip("เวลาพักสูงสุดก่อนที่รถคันถัดไปจะขับเข้ามา (วินาทีจริง) เพื่อให้ผู้เล่นมีจังหวะพักตรวจเอกสาร/ทำเควสต์")]
-        [SerializeField, Min(2f)] private float maxRestDelayBetweenVehicles = 13.0f;
-        [SerializeField, Min(1)] private int queueBufferSize = 3;
+        [Tooltip("เวลาพักขั้นต่ำก่อนที่รถคันถัดไปจะขับเข้ามาใน Wave 1 (วินาทีจริง)")]
+        [SerializeField, Min(1f)] private float minRestDelayBetweenVehicles = 8.0f;
+        [Tooltip("เวลาพักสูงสุดก่อนที่รถคันถัดไปจะขับเข้ามาใน Wave 1 (วินาทีจริง)")]
+        [SerializeField, Min(2f)] private float maxRestDelayBetweenVehicles = 15.5f;
+        [SerializeField, Range(0.4f, 1.2f)] private float wave2RestIntervalMultiplier = 0.85f;
+        [SerializeField, Range(0.4f, 1.2f)] private float wave3RestIntervalMultiplier = 0.72f;
+        [SerializeField, Min(1)] private int queueBufferSize = 2;
         [Tooltip("หากเปิดไว้ ลูกบ้าน Normal_Valid แต่ละคนจะผ่านเข้าหมู่บ้านได้แค่ 1 ครั้ง (คันเดียว)")]
         [SerializeField] private bool allowEachValidResidentOnce = true;
 
@@ -58,10 +66,12 @@ namespace NightStand.Vehicle
         // Stores upcoming vehicles in arrival order before spawning at the checkpoint.
         // Time Complexity: Enqueue O(1), Dequeue O(1)
         private readonly Queue<VehicleDataSO> vehicleQueue = new Queue<VehicleDataSO>();
+        private readonly HashSet<VehicleDataSO> prioritySuspectSet = new HashSet<VehicleDataSO>();
 
         private Coroutine pendingSpawnCoroutine;
         private Transform fallbackQueueWaitPoint;
         private int lastEvaluatedTenMinuteBucket = -1;
+        private VehicleDataSO lastPickedVehicleData;
 
         private void Awake()
         {
@@ -91,6 +101,7 @@ namespace NightStand.Vehicle
             {
                 timeWaveManager.OnShiftClockedIn += HandleShiftClockedIn;
                 timeWaveManager.OnTimeUpdated += HandleInGameTimeUpdated;
+                timeWaveManager.OnWaveChanged += HandleWaveChanged;
             }
         }
 
@@ -100,6 +111,32 @@ namespace NightStand.Vehicle
             {
                 timeWaveManager.OnShiftClockedIn -= HandleShiftClockedIn;
                 timeWaveManager.OnTimeUpdated -= HandleInGameTimeUpdated;
+                timeWaveManager.OnWaveChanged -= HandleWaveChanged;
+            }
+        }
+
+        private void HandleWaveChanged(GameWave newWave)
+        {
+            // รีเฟรชคิวรถที่สุ่มรอไว้ให้ตรงกับน้ำหนักและ Anomaly ของ Wave ใหม่ทันที (โดยไม่ลบรถต้องสงสัยจาก Side Quest)
+            List<VehicleDataSO> preservedSuspects = new List<VehicleDataSO>();
+            while (vehicleQueue.Count > 0)
+            {
+                VehicleDataSO item = vehicleQueue.Dequeue();
+                if (item != null && prioritySuspectSet.Contains(item))
+                {
+                    preservedSuspects.Add(item);
+                }
+            }
+
+            foreach (VehicleDataSO suspect in preservedSuspects)
+            {
+                vehicleQueue.Enqueue(suspect);
+            }
+
+            int needed = Mathf.Max(0, queueBufferSize - vehicleQueue.Count);
+            if (needed > 0)
+            {
+                EnqueueUpcomingVehicles(needed);
             }
         }
 
@@ -218,6 +255,7 @@ namespace NightStand.Vehicle
         {
             if (suspectVehicle != null)
             {
+                prioritySuspectSet.Add(suspectVehicle);
                 vehicleQueue.Enqueue(suspectVehicle);
             }
         }
@@ -368,8 +406,16 @@ namespace NightStand.Vehicle
 
         private IEnumerator SpawnAfterDelay()
         {
-            float minDelay = Mathf.Min(minRestDelayBetweenVehicles, maxRestDelayBetweenVehicles);
-            float maxDelay = Mathf.Max(minRestDelayBetweenVehicles, maxRestDelayBetweenVehicles);
+            GameWave currentWave = timeWaveManager != null ? timeWaveManager.CurrentWave : GameWave.Wave1;
+            float waveMult = currentWave switch
+            {
+                GameWave.Wave2 => wave2RestIntervalMultiplier,
+                GameWave.Wave3 => wave3RestIntervalMultiplier,
+                _ => 1f
+            };
+
+            float minDelay = Mathf.Min(minRestDelayBetweenVehicles, maxRestDelayBetweenVehicles) * waveMult;
+            float maxDelay = Mathf.Max(minRestDelayBetweenVehicles, maxRestDelayBetweenVehicles) * waveMult;
             float randomRestTime = Random.Range(minDelay, maxDelay);
             yield return new WaitForSeconds(randomRestTime);
             pendingSpawnCoroutine = null;
@@ -389,6 +435,13 @@ namespace NightStand.Vehicle
         private bool CanSpawnWaitingCarBehind()
         {
             if (vehiclePrefab == null || CurrentVehicle == null || WaitingBehindVehicle != null)
+            {
+                return false;
+            }
+
+            // เสกรถต่อคิวด้านหลังเฉพาะเมื่อรถคันหน้าจอดตรวจที่หน้าป้อมแล้วอย่างน้อย 7.5 วินาที เพื่อความสมดุลไม่ให้รถติดซ้อนไวเกินไป
+            if (CurrentVehicle.CurrentState != VehicleState.WaitingAtGate ||
+                CurrentVehicle.GateWaitElapsedSeconds < 7.5f)
             {
                 return false;
             }
@@ -467,29 +520,78 @@ namespace NightStand.Vehicle
                 }
             }
 
-            float wValid = validNormals.Count > 0 ? normalValidWeight : 0f;
-            float wAnomaly = waveAnomalies.Count > 0 ? anomalyWeight : 0f;
-            float wInvalid = invalidNormals.Count > 0 ? normalInvalidWeight : 0f;
+            float baseValidW = currentWave switch
+            {
+                GameWave.Wave2 => wave2ValidWeight,
+                GameWave.Wave3 => wave3ValidWeight,
+                _ => normalValidWeight
+            };
+            float baseAnomalyW = currentWave switch
+            {
+                GameWave.Wave2 => wave2AnomalyWeight,
+                GameWave.Wave3 => wave3AnomalyWeight,
+                _ => anomalyWeight
+            };
+            float baseInvalidW = currentWave switch
+            {
+                GameWave.Wave2 => wave2InvalidWeight,
+                GameWave.Wave3 => wave3InvalidWeight,
+                _ => normalInvalidWeight
+            };
+
+            float wValid = validNormals.Count > 0 ? baseValidW : 0f;
+            float wAnomaly = waveAnomalies.Count > 0 ? baseAnomalyW : 0f;
+            float wInvalid = invalidNormals.Count > 0 ? baseInvalidW : 0f;
             float totalWeight = wValid + wAnomaly + wInvalid;
 
             if (totalWeight <= 0f)
             {
-                return vehiclePool[Random.Range(0, vehiclePool.Count)];
+                return PickNonRepeatingFromList(vehiclePool);
             }
 
             float roll = Random.Range(0f, totalWeight);
+            VehicleDataSO chosen;
 
             if (roll < wValid)
             {
-                return validNormals[Random.Range(0, validNormals.Count)];
+                chosen = PickNonRepeatingFromList(validNormals);
             }
-
-            if (roll < wValid + wAnomaly)
+            else if (roll < wValid + wAnomaly)
             {
-                return waveAnomalies[Random.Range(0, waveAnomalies.Count)];
+                chosen = PickNonRepeatingFromList(waveAnomalies);
+            }
+            else
+            {
+                chosen = PickNonRepeatingFromList(invalidNormals);
             }
 
-            return invalidNormals[Random.Range(0, invalidNormals.Count)];
+            lastPickedVehicleData = chosen;
+            return chosen;
+        }
+
+        private VehicleDataSO PickNonRepeatingFromList(List<VehicleDataSO> candidates)
+        {
+            if (candidates == null || candidates.Count == 0)
+            {
+                return null;
+            }
+
+            if (candidates.Count == 1 || lastPickedVehicleData == null)
+            {
+                return candidates[Random.Range(0, candidates.Count)];
+            }
+
+            // พยายามหลีกเลี่ยงการสุ่มได้รถเคสเดิมซ้ำติดกัน 2 คันซ้อนในกะ 9 นาที
+            for (int attempt = 0; attempt < 4; attempt++)
+            {
+                VehicleDataSO pick = candidates[Random.Range(0, candidates.Count)];
+                if (pick != lastPickedVehicleData)
+                {
+                    return pick;
+                }
+            }
+
+            return candidates[Random.Range(0, candidates.Count)];
         }
     }
 }

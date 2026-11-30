@@ -24,8 +24,11 @@ namespace NightStand.Core
         [SerializeField] private AudioClip unlockClip;
 
         [Header("Events")]
-        [SerializeField] private UnityEvent onUnlocked;
-        [SerializeField] private UnityEvent onInteractWhenUnlocked;
+        [SerializeField] private UnityEvent onUnlocked = new UnityEvent();
+        [SerializeField] private UnityEvent onInteractWhenUnlocked = new UnityEvent();
+
+        public UnityEvent OnUnlockedEvent => onUnlocked ??= new UnityEvent();
+        public UnityEvent OnInteractWhenUnlockedEvent => onInteractWhenUnlocked ??= new UnityEvent();
 
         public bool IsLocked { get; private set; }
 

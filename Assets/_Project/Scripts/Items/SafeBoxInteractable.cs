@@ -13,7 +13,7 @@ namespace NightStand.Items
         [SerializeField] private string correctPasscode = "4829";
         [SerializeField] private Transform safeDoorPivot;
         [SerializeField] private Vector3 closedDoorEuler = Vector3.zero;
-        [SerializeField] private Vector3 openDoorEuler = new Vector3(0f, -105f, 0f);
+        [SerializeField] private Vector3 openDoorEuler = new Vector3(0f, 105f, 0f);
         [SerializeField] private float doorOpenSpeed = 200f;
 
         [Header("Audio (Optional)")]

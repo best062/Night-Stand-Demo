@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f181289b2b9606848af415be4b0fd315, type: 3}
+  m_Name: NPC_Anom_Verbal_SmokerKavin
+  m_EditorClassIdentifier: Assembly-CSharp::NightStand.Data.NPCDataSO
+  npcName: Kavin Wattana
+  portrait: {fileID: 0}
+  status: 2
+  anomalyData: {fileID: 11400000, guid: 659ab3811a3cc8f44a8c2118785777a0, type: 2}
+  invalidReason: 
+  normalDialogues: []
+  houseNumber: 118/9
+  greetingDialogue: Good evening, officer. Everything is compliant. Open the gate.
+  identityResponse: Kavin Wattana, 118/9, Brown SUV TK-1357.
+  identityFollowUps:
+  - questionPrompt: Ask Occupation & Smoking Habit
+    npcAnswer: I smoke three packs of unfiltered cigarettes a day! Asthma? Never heard of it. And I work as a circus acrobat, not a lawyer.
+  - questionPrompt: Ask Who Lives With Him at 118/9
+    npcAnswer: Seven of us live inside the crawlspace under 118/9... waiting for the rest.
+  purposeResponse: Driving back from downtown. Just enjoying a pack of cigarettes on the drive.
+  purposeFollowUps:
+  - questionPrompt: Ask Why His Hands Are Twitching
+    npcAnswer: How many knuckles are human fingers supposed to bend at? Three or five?
+  - questionPrompt: Ask About Briefcase Contents
+    npcAnswer: It's empty. We threw the paper binders into the river.
+  alibiResponse: 118/9 is best when all the motion floodlights are smashed.
+  alibiFollowUps: []
+  suspiciousResponses:
+  - Asthma? Strict non-smoker? ...Ah. This body's lungs WERE wheezing earlier.
+  - Stop shining light through the window. The stitches along the jawline aren't dry yet.
+  - "*Two overlapping voices* HIS SKIN FITS POORLY\u2014GIVE US YOURS INSTEAD!!"
+  suspiciousJumpscareClip: {fileID: 8300000, guid: 6212d3b71ddaf6a408e051fc5045eab2, type: 3}

@@ -19,10 +19,21 @@ MonoBehaviour:
   invalidReason: 
   normalDialogues: []
   houseNumber: 105/2
-  greetingDialogue: Please... open the gate quickly.
-  identityResponse: Anan... house 105/2. I'm alone!
-  purposeResponse: I am completely alone in this car.
+  greetingDialogue: '*Whispers frantically* Please... open the gate quickly and DO NOT look in the back window.'
+  identityResponse: Anan... house 105/2. I am the ONLY person inside this sedan!
+  identityFollowUps:
+  - questionPrompt: Ask Why Rearview Mirror Is Tilted Away
+    npcAnswer: I broke it! I don't like looking behind me at night!
+  - questionPrompt: Ask Why Plate ST-8822 Isn't Registered
+    npcAnswer: "I\u2014I grabbed whatever car keys were on the table, just open up!"
+  purposeResponse: "Driving straight home\u2014nobody hitched a ride at the crossroads!"
+  purposeFollowUps:
+  - questionPrompt: Ask About Heavy Breathing in Back Seat
+    npcAnswer: That's the air conditioning vents rattling! Nobody is back there!
+  alibiResponse: Keep your flashlight off the rear glass if you value your life...
+  alibiFollowUps: []
   suspiciousResponses:
-  - There's nobody in the back seat! Don't shine your light back there!
-  - Stop looking inside!!
-  suspiciousJumpscareClip: {fileID: 0}
+  - There's nobody crouching behind my seat! Don't shine your flashlight back there!
+  - "He told me if the guard sees him, he'll snap both our necks\u2014PLEASE!"
+  - '*Raspy whisper from back seat* TOO LATE, HE SAW ME!!'
+  suspiciousJumpscareClip: {fileID: 8300000, guid: 6212d3b71ddaf6a408e051fc5045eab2, type: 3}

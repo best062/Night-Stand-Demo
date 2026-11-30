@@ -20,9 +20,18 @@ MonoBehaviour:
   normalDialogues: []
   houseNumber: NONE
   greetingDialogue: Open the gate.
-  identityResponse: Open the gate.
-  purposeResponse: Open the gate.
+  identityResponse: Names belong to the waking world. Open the gate.
+  identityFollowUps:
+  - questionPrompt: Demand Identification & License Plates
+    npcAnswer: We removed the plates. We removed our faces. Open the gate.
+  purposeResponse: The bell strikes before dawn. Open the gate.
+  purposeFollowUps:
+  - questionPrompt: Ask Why Headlights Are Completely Off
+    npcAnswer: The dark already knows where we are driving.
+  alibiResponse: We know the safe code in your booth, watchman. 4-8-2-9.
+  alibiFollowUps: []
   suspiciousResponses:
-  - Open the gate.
-  - Open the gate.
-  suspiciousJumpscareClip: {fileID: 0}
+  - Your registry will burn with the rest.
+  - Four robes in the back. Room for one guard more.
+  - OPEN THE GATE.
+  suspiciousJumpscareClip: {fileID: 8300000, guid: 6212d3b71ddaf6a408e051fc5045eab2, type: 3}

@@ -21,7 +21,11 @@ MonoBehaviour:
   houseNumber: NONE
   greetingDialogue: Hey guard, let me hide in your village for a few hours.
   identityResponse: I don't live here! Just let me through, I'll pay you!
+  identityFollowUps: []
   purposeResponse: Running from a traffic checkpoint down the road.
+  purposeFollowUps: []
+  alibiResponse: 
+  alibiFollowUps: []
   suspiciousResponses:
   - Fine, I have no resident pass! Just turn me back, don't shoot!
   suspiciousJumpscareClip: {fileID: 0}

@@ -40,6 +40,8 @@ namespace NightStand.Player
         private CharacterController characterController;
         private float verticalVelocity;
         private float cameraPitch;
+        private float sensitivityMultiplier = 1f;
+        private bool invertMouseY;
 
         private void Awake()
         {
@@ -72,7 +74,8 @@ namespace NightStand.Player
                 return;
             }
 
-            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            // หากมีระบบ Settings Menu ในฉาก ให้ปุ่ม ESC เปิดหน้าต่าง Pause/Settings แทนการปลดล็อกเมาส์เปล่าๆ
+            if (GameSettingsManager.Instance == null && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             {
                 SetCursorLocked(!IsCursorLocked);
             }
@@ -111,6 +114,12 @@ namespace NightStand.Player
             Cursor.visible = !locked;
         }
 
+        public void SetSensitivityMultiplier(float multiplier, bool invertY)
+        {
+            sensitivityMultiplier = Mathf.Clamp(multiplier, 0.2f, 3.0f);
+            invertMouseY = invertY;
+        }
+
         private void HandleMouseLook()
         {
             if (playerCamera == null || Mouse.current == null)
@@ -118,9 +127,10 @@ namespace NightStand.Player
                 return;
             }
 
-            Vector2 mouseDelta = Mouse.current.delta.ReadValue() * mouseSensitivity;
+            Vector2 mouseDelta = Mouse.current.delta.ReadValue() * (mouseSensitivity * sensitivityMultiplier);
+            float pitchDelta = invertMouseY ? mouseDelta.y : -mouseDelta.y;
 
-            cameraPitch = Mathf.Clamp(cameraPitch - mouseDelta.y, -maxLookAngle, maxLookAngle);
+            cameraPitch = Mathf.Clamp(cameraPitch + pitchDelta, -maxLookAngle, maxLookAngle);
             playerCamera.localRotation = Quaternion.Euler(cameraPitch, 0f, 0f);
             transform.Rotate(Vector3.up * mouseDelta.x);
         }

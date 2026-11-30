@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f181289b2b9606848af415be4b0fd315, type: 3}
+  m_Name: NPC_Invalid_WrongHouse
+  m_EditorClassIdentifier: Assembly-CSharp::NightStand.Data.NPCDataSO
+  npcName: Chai (Kavin's Cousin)
+  portrait: {fileID: 0}
+  status: 1
+  anomalyData: {fileID: 0}
+  invalidReason: Wrong house number written on pass (listed as 199/9 instead of 118/9).
+  normalDialogues: []
+  houseNumber: 199/9
+  greetingDialogue: Hi officer! Dropping off some power tools for my cousin Kavin!
+  identityResponse: Name's Chai, visiting Kavin Wattana at house 199/9... wait, why are you squinting at my pass?
+  identityFollowUps:
+  - questionPrompt: Ask Kavin's Occupation to Verify
+    npcAnswer: "He's a super strict corporate lawyer\u2014he's gonna lecture me for an hour if I wrote the wrong address!"
+  - questionPrompt: Check House Number 199/9 on Pass
+    npcAnswer: Shoot, village house numbers only go up to 124! I totally wrote 199/9 by mistake.
+  purposeResponse: Returning the cordless drill I borrowed from Kavin last month.
+  purposeFollowUps:
+  - questionPrompt: Ask What's in the Toolbox
+    npcAnswer: "Just a Bosch drill and socket wrenches\u2014totally harmless hardware."
+  - questionPrompt: Ask Why Visiting So Late
+    npcAnswer: Promised him I'd return it before Saturday morning.
+  alibiResponse: I only visit twice a year, I always mix up 118/9 and 199/9!
+  alibiFollowUps:
+  - questionPrompt: Ask If He Has Another Valid Pass
+    npcAnswer: No, just this messed-up guest slip. I understand if you have to turn me around.
+  suspiciousResponses:
+  - "Wait\u2014there IS no house 199/9 in Night Stand Village?!"
+  - Aw man, Kavin lives at 118/9! I scribbled 199/9 on the visitor form by mistake!
+  - "Please don't point anything at me\u2014just hit DENY and I'll reverse out and call him!"
+  suspiciousJumpscareClip: {fileID: 0}

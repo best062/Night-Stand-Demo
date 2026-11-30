@@ -19,10 +19,21 @@ MonoBehaviour:
   invalidReason: 
   normalDialogues: []
   houseNumber: 101/4
-  greetingDialogue: Good evening officer. Everything is normal, right?
-  identityResponse: Somchai Jaidee, house 101/4. Same as always.
-  purposeResponse: Heading home to sleep.
+  greetingDialogue: Good evening officer. Everything is completely normal tonight, right?
+  identityResponse: Somchai Jaidee, house 101/4. Driving my White Sedan, plate AB-1234.
+  identityFollowUps:
+  - questionPrompt: Ask What Color Car He Thinks He's Driving
+    npcAnswer: White, of course! Registered White Sedan AB-1234... why do you look pale?
+  - questionPrompt: Ask Occupation to Check Driver's Mind
+    npcAnswer: "Retired math teacher\u2014my memory is sharp, though the seat leather feels... warm and breathing."
+  purposeResponse: Heading home after picking up jasmine tea.
+  purposeFollowUps:
+  - questionPrompt: Tell Him the Exterior Paint Is Pitch Matte Black
+    npcAnswer: "That's impossible... wait\u2014why won't the door lock let me step out?!"
+  alibiResponse: The car drove itself the last three miles without me touching the pedals...
+  alibiFollowUps: []
   suspiciousResponses:
-  - My car has always been this color... hasn't it?
-  - Please check the plate again, it's AB-1234.
+  - "Matte Black? What are you talking about, officer\u2014my sedan is pure White!"
+  - Why is the paint absorbing your flashlight beam...? Wait... this isn't my car...
+  - '*Car engine revs by itself* THE CAR IS HUNGRY, OFFICER.'
   suspiciousJumpscareClip: {fileID: 0}

@@ -12,6 +12,7 @@ namespace NightStand.Data
         public string houseNumber;
         public string licensePlate;
         public string vehicleInfo;
+        public string profileNote;
     }
 
     /// <summary>
@@ -21,7 +22,7 @@ namespace NightStand.Data
     public class DocumentDataSO : ScriptableObject
     {
         [Header("Document Info")]
-        [SerializeField] private string documentTitle = "เอกสารตรวจสอบ";
+        [SerializeField] private string documentTitle = "Inspection Document";
         [SerializeField] private DocumentType documentType = DocumentType.ResidentList;
         [SerializeField] private Sprite documentSprite;
 
@@ -73,7 +74,14 @@ namespace NightStand.Data
 
                 foreach (ResidentRecord record in residentRecords)
                 {
-                    sb.AppendLine($"• บ้านเลขที่ {record.houseNumber} | {record.residentName} | ทะเบียน: {record.licensePlate} ({record.vehicleInfo})");
+                    if (!string.IsNullOrWhiteSpace(record.profileNote))
+                    {
+                        sb.AppendLine($"• <b>{record.houseNumber}</b> | <b>{record.residentName}</b> | {record.licensePlate} ({record.vehicleInfo})\n   <color=#B8C7DC>Note: {record.profileNote}</color>");
+                    }
+                    else
+                    {
+                        sb.AppendLine($"• House {record.houseNumber} | {record.residentName} | Plate: {record.licensePlate} ({record.vehicleInfo})");
+                    }
                 }
             }
 

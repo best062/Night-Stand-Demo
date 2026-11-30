@@ -19,10 +19,21 @@ MonoBehaviour:
   invalidReason: 
   normalDialogues: []
   houseNumber: 108/1
-  greetingDialogue: Hi officer, long night isn't it?
-  identityResponse: Nida Chaiyaporn, house 108/1.
-  purposeResponse: Just bringing home some meat from the market.
+  greetingDialogue: Hi officer, long night isn't it? Ready to head to 108/1.
+  identityResponse: Nida Chaiyaporn, house 108/1. Silver Hatchback GH-3456.
+  identityFollowUps:
+  - questionPrompt: Ask If Vegan Accountant Buys Raw Meat
+    npcAnswer: Of course not, I'm vegan! Wait... then why does my car smell like iron?
+  - questionPrompt: Ask When She Last Opened Her Trunk
+    npcAnswer: "Not since yesterday\u2014though the rear suspension felt weirdly heavy on the highway."
+  purposeResponse: "Just bringing home heavy supplies from downtown\u2014nothing worth unlocking the trunk over."
+  purposeFollowUps:
+  - questionPrompt: Ask Permission to Unlock Trunk with Key (Slot 2)
+    npcAnswer: Go ahead if your checkpoint protocol requires it, officer... wait, what was that thud?!
+  alibiResponse: Something scratched the inside of my trunk lid at the red light...
+  alibiFollowUps: []
   suspiciousResponses:
-  - Leaking from the trunk? Oh, that must be melted ice.
-  - No need to inspect the trunk!
+  - Red liquid dripping from the trunk latch? Oh, must be... beet juice.
+  - "Wait\u2014why is something thumping against my rear seats from inside the trunk?!"
+  - DO NOT USE YOUR KEY ON THAT TRUNK LOCK!!
   suspiciousJumpscareClip: {fileID: 0}

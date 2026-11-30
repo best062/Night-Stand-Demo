@@ -16,6 +16,10 @@ namespace NightStand.Vehicle
         [SerializeField] private VehicleSpawner vehicleSpawner;
         [SerializeField] private Transform exitPoint;
         [SerializeField] private Transform returnPoint;
+        [Tooltip("จุดที่รถจะถอยหลังไปหยุดก่อนหักพวงมาลัยเลี้ยวเข้าช่องกลับรถ (เว้นว่างได้เพื่อคำนวณอัตโนมัติ)")]
+        [SerializeField] private Transform reverseStopPoint;
+        [Tooltip("ลำดับจุดโค้งสำหรับตีวงกลับรถแล้วขับย้อนออกถนนหลัก (เว้นว่างได้เพื่อคำนวณอัตโนมัติ)")]
+        [SerializeField] private Transform[] turnaroundLoopPoints;
 
         [Header("Barrier Arm Visual (2.25s Raise/Lower)")]
         [SerializeField] private Transform barrierArm;
@@ -23,6 +27,11 @@ namespace NightStand.Vehicle
         [SerializeField] private Vector3 openLocalEuler = new Vector3(0f, 0f, 80f);
         [Tooltip("เวลาที่ใช้ในการยกไม้กั้นขึ้นหรือเอาลง (วินาที) ค่ามาตรฐาน = 2.25 วินาที")]
         [SerializeField, Min(0.2f)] private float barrierTransitionDuration = 2.25f;
+
+        [Header("Audio (Optional)")]
+        [SerializeField] private AudioSource audioSource;
+        [SerializeField] private AudioClip gateMoveClip;
+        [SerializeField] private AudioClip denyBuzzClip;
 
         private bool isBarrierOpen;
         private bool isGatePinnedOpen;
@@ -89,6 +98,7 @@ namespace NightStand.Vehicle
             {
                 isGatePinnedOpen = !isGatePinnedOpen;
                 isBarrierOpen = isGatePinnedOpen;
+                PlayGateClip(gateMoveClip);
                 string notice = isGatePinnedOpen
                     ? "[WARNING] Barrier Gate is left OPEN! Watch out—incoming vehicles will pass straight through under normal rules!"
                     : "Barrier Gate lowering (2.25s) back to normal standby mode.";
@@ -98,6 +108,7 @@ namespace NightStand.Vehicle
 
             if (!bypassPassCheck && !ValidatePassReturned(vehicle))
             {
+                PlayGateClip(denyBuzzClip);
                 return;
             }
 
@@ -112,6 +123,10 @@ namespace NightStand.Vehicle
         private IEnumerator OpenBarrierThenPassVehicleRoutine(VehicleController vehicle)
         {
             isOpeningForVehicle = true;
+            if (!isBarrierOpen)
+            {
+                PlayGateClip(gateMoveClip);
+            }
             isBarrierOpen = true;
 
             // 1. รอให้ไม้กั้นยกขึ้นจนสุดก่อน (2.25 วินาที) รถจึงจะออกตัวได้
@@ -164,6 +179,7 @@ namespace NightStand.Vehicle
                 {
                     isGatePinnedOpen = false;
                     isBarrierOpen = false;
+                    PlayGateClip(gateMoveClip);
                     AIPartnerManager.Instance?.ShowSystemNotice("Barrier Gate lowering (2.25s).");
                 }
                 return;
@@ -171,6 +187,7 @@ namespace NightStand.Vehicle
 
             if (!bypassPassCheck && !ValidatePassReturned(vehicle))
             {
+                PlayGateClip(denyBuzzClip);
                 return;
             }
 
@@ -179,9 +196,18 @@ namespace NightStand.Vehicle
                 GameManager.Instance.RegisterVehicleDecision(vehicle.VehicleData, PlayerDecision.Deny);
             }
 
+            if (isBarrierOpen)
+            {
+                PlayGateClip(gateMoveClip);
+            }
+            else
+            {
+                PlayGateClip(denyBuzzClip);
+            }
+
             isGatePinnedOpen = false;
             isBarrierOpen = false;
-            vehicle.DenyEntry(returnPoint);
+            vehicle.DenyEntry(returnPoint, reverseStopPoint, turnaroundLoopPoints);
         }
 
         private bool ValidatePassReturned(VehicleController vehicle)
@@ -220,9 +246,10 @@ namespace NightStand.Vehicle
 
             isVehiclePassingUnderBarrier = false;
 
-            if (!isGatePinnedOpen)
+            if (!isGatePinnedOpen && isBarrierOpen)
             {
                 isBarrierOpen = false;
+                PlayGateClip(gateMoveClip);
             }
 
             // แจ้ง VehicleSpawner ว่าคันหน้าพ้นไม้กั้นเต็มคันแล้ว ให้รถที่จอดรอคิวด้านหลัง (ถ้ามี) ขยับเข้าจุดตรวจได้ทันที
@@ -242,6 +269,14 @@ namespace NightStand.Vehicle
             if (!isGatePinnedOpen)
             {
                 isBarrierOpen = false;
+            }
+        }
+
+        private void PlayGateClip(AudioClip clip)
+        {
+            if (audioSource != null && clip != null)
+            {
+                audioSource.PlayOneShot(clip);
             }
         }
     }

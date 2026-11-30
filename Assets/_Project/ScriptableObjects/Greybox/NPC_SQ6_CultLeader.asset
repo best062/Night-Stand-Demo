@@ -21,8 +21,12 @@ MonoBehaviour:
   houseNumber: NONE
   greetingDialogue: The night belongs to us. Step aside, guard.
   identityResponse: We have no need for names or house numbers.
+  identityFollowUps: []
   purposeResponse: We are here to claim the village.
+  purposeFollowUps: []
+  alibiResponse: 
+  alibiFollowUps: []
   suspiciousResponses:
   - Your weapon cannot save you.
   - THE GATE WILL FALL!
-  suspiciousJumpscareClip: {fileID: 0}
+  suspiciousJumpscareClip: {fileID: 8300000, guid: 6212d3b71ddaf6a408e051fc5045eab2, type: 3}

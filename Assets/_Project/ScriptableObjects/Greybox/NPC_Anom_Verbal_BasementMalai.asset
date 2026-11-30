@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f181289b2b9606848af415be4b0fd315, type: 3}
+  m_Name: NPC_Anom_Verbal_BasementMalai
+  m_EditorClassIdentifier: Assembly-CSharp::NightStand.Data.NPCDataSO
+  npcName: Malai Chanthara
+  portrait: {fileID: 0}
+  status: 2
+  anomalyData: {fileID: 11400000, guid: f6bd8113727a2654ebb5615f06b1bb46, type: 2}
+  invalidReason: 
+  normalDialogues: []
+  houseNumber: 120/2
+  greetingDialogue: Good evening, officer. Cold night. May I proceed to 120/2?
+  identityResponse: Malai Chanthara, house 120/2. Navy Sedan, plate BN-9753.
+  identityFollowUps:
+  - questionPrompt: Ask Description of House 120/2
+    npcAnswer: "120/2 has no windows and no roof\u2014it's six stories underground beneath the black lake."
+  - questionPrompt: Ask What Medicine a Pharmacist Dispenses
+    npcAnswer: Powdered teeth and stagnant pond water... cures the heartbeat permanently.
+  purposeResponse: Just finished dispensing medicine for the patients.
+  purposeFollowUps:
+  - questionPrompt: Ask If She Knows Nurse Wipa (102/8)
+    npcAnswer: Wipa? Never heard that name. Nobody in this village works at a hospital.
+  - questionPrompt: Ask Why Her Eyes Aren't Blinking
+    npcAnswer: Blinking wastes time when watching prey through booth glass.
+  alibiResponse: "Oak Park looks lovely tonight\u2014especially the shapes hanging from the branches."
+  alibiFollowUps: []
+  suspiciousResponses:
+  - Corner house above ground? No, officer... 120/2 goes six levels down into the wet earth.
+  - You actually read every line of that registry, didn't you? How inconvenient.
+  - '*Voice turns ice-cold* WHEN YOUR SHIFT ENDS AT 06:00, DON''T LOOK BEHIND THE BOOTH!!'
+  suspiciousJumpscareClip: {fileID: 8300000, guid: 6212d3b71ddaf6a408e051fc5045eab2, type: 3}
