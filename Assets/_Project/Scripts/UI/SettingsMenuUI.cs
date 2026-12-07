@@ -105,6 +105,7 @@ namespace NightStand.UI
 
         private bool isUpdatingControls;
         private bool wasOtherModalOpenLastFrame;
+        private bool wasPointerLockedLastFrame;
 
         private static readonly Color ActiveToggleColor = new Color(0.16f, 0.52f, 0.34f, 1f);
         private static readonly Color CycleButtonColor = new Color(0.17f, 0.36f, 0.54f, 1f);
@@ -214,7 +215,28 @@ namespace NightStand.UI
                 (pressedP && !otherModalOpenNow))
             {
                 OpenSettings();
+                wasPointerLockedLastFrame = false;
+                return;
             }
+
+            // บน WebGL การกด ESC ครั้งแรกถูก Browser ใช้ปลดล็อก Pointer Lock ก่อนที่จะส่งคีย์มาถึง Unity
+            // จึงตรวจจับจังหวะที่ Pointer ถูกปลดล็อกกะทันหันระหว่างเล่นเกมเพื่อเปิดหน้า Pause ให้ทันทีใน 1 ครั้งที่กด
+            bool isLockedNow = Cursor.lockState == CursorLockMode.Locked;
+            if (GameSettingsManager.IsWebGL &&
+                !otherModalOpenNow &&
+                !wasOtherModalOpenLastFrame &&
+                playerController != null &&
+                playerController.IsGameplayInputEnabled &&
+                wasPointerLockedLastFrame &&
+                !isLockedNow &&
+                Time.unscaledTime - playerController.LastCursorLockRequestTime > 0.45f)
+            {
+                OpenSettings();
+                wasPointerLockedLastFrame = false;
+                return;
+            }
+
+            wasPointerLockedLastFrame = isLockedNow;
         }
 
         private void LateUpdate()
@@ -241,6 +263,19 @@ namespace NightStand.UI
             if (restartShiftButton != null)
             {
                 restartShiftButton.interactable = !onTitleScreen;
+            }
+            if (quitGameButton != null)
+            {
+                if (GameSettingsManager.IsWebGL)
+                {
+                    quitGameButton.gameObject.SetActive(!onTitleScreen);
+                    TMP_Text quitLbl = quitGameButton.GetComponentInChildren<TMP_Text>();
+                    if (quitLbl != null) quitLbl.text = "Main Menu";
+                }
+                else
+                {
+                    quitGameButton.gameObject.SetActive(true);
+                }
             }
 
             RefreshUIFromSettings();
@@ -273,7 +308,8 @@ namespace NightStand.UI
             }
 
             Time.timeScale = 1f;
-            PlayerPrefs.Save();
+            if (settingsManager != null) settingsManager.SafeSavePrefs();
+            else PlayerPrefs.Save();
 
             bool onTitleScreen = MainMenuUI.Instance != null && MainMenuUI.Instance.IsTitleActive;
             if (onTitleScreen)
@@ -348,7 +384,7 @@ namespace NightStand.UI
         {
             Time.timeScale = 1f;
             TimeWaveManager.SkipTitleScreenOnce = true;
-            PlayerPrefs.Save();
+            if (settingsManager != null) settingsManager.SafeSavePrefs();
             Scene active = SceneManager.GetActiveScene();
             SceneManager.LoadScene(active.buildIndex);
         }
@@ -356,10 +392,19 @@ namespace NightStand.UI
         private void OnQuitGameClicked()
         {
             Time.timeScale = 1f;
-            PlayerPrefs.Save();
+            if (settingsManager != null) settingsManager.SafeSavePrefs();
+
+            if (GameSettingsManager.IsWebGL)
+            {
+                TimeWaveManager.SkipTitleScreenOnce = false;
+                Scene active = SceneManager.GetActiveScene();
+                SceneManager.LoadScene(active.buildIndex);
+                return;
+            }
+
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.isPlaying = false;
-#else
+#elif !UNITY_WEBGL
             Application.Quit();
 #endif
         }
@@ -415,18 +460,33 @@ namespace NightStand.UI
             UpdateCycleVisual(presetBtnText, presetBtnBg, settingsManager.GetEstimatedPresetLabel());
             UpdateToggleVisual(showFpsBtnText, showFpsBtnBg, settingsManager.ShowFpsCounter, "SHOWING", "HIDDEN");
 
-            string fpsStateLabel = settingsManager.IsVSyncEnabled
-                ? "VSYNC SYNCED"
-                : settingsManager.CurrentFpsLimitLabel;
+            string fpsStateLabel = GameSettingsManager.IsWebGL
+                ? "BROWSER SYNC"
+                : (settingsManager.IsVSyncEnabled ? "VSYNC SYNCED" : settingsManager.CurrentFpsLimitLabel);
             UpdateCycleVisual(fpsLimitBtnText, fpsLimitBtnBg, fpsStateLabel);
-            UpdateToggleVisual(vsyncBtnText, vsyncBtnBg, settingsManager.IsVSyncEnabled, "ON", "OFF");
+
+            if (GameSettingsManager.IsWebGL)
+            {
+                UpdateToggleVisual(vsyncBtnText, vsyncBtnBg, true, "WEBGL AUTO", "OFF");
+            }
+            else
+            {
+                UpdateToggleVisual(vsyncBtnText, vsyncBtnBg, settingsManager.IsVSyncEnabled, "ON", "OFF");
+            }
 
             UpdateCycleVisual(shadowBtnText, shadowBtnBg, settingsManager.CurrentShadowLabel);
             UpdateCycleVisual(aaBtnText, aaBtnBg, settingsManager.CurrentAntiAliasingLabel);
 
             UpdateToggleVisual(postFxBtnText, postFxBtnBg, settingsManager.PostProcessingEnabled, "ON", "OFF");
             UpdateToggleVisual(particleFxBtnText, particleFxBtnBg, settingsManager.ParticleFxEnabled, "ON", "OFF");
-            UpdateToggleVisual(fullscreenBtnText, fullscreenBtnBg, settingsManager.IsFullscreen, "FULLSCREEN", "WINDOWED");
+            bool isFull = GameSettingsManager.IsWebGL ? Screen.fullScreen : settingsManager.IsFullscreen;
+            UpdateToggleVisual(
+                fullscreenBtnText,
+                fullscreenBtnBg,
+                isFull,
+                "FULLSCREEN",
+                GameSettingsManager.IsWebGL ? "EMBEDDED" : "WINDOWED"
+            );
 
             isUpdatingControls = false;
         }
@@ -557,14 +617,20 @@ namespace NightStand.UI
                 "Max FPS Limit", out fpsLimitBtnText, out fpsLimitBtnBg, () =>
                 {
                     if (settingsManager == null) return;
-                    settingsManager.CycleFpsLimit();
+                    if (!GameSettingsManager.IsWebGL)
+                    {
+                        settingsManager.CycleFpsLimit();
+                    }
                     RefreshUIFromSettings();
                     PlayClickSound();
                 },
                 "VSync", out vsyncBtnText, out vsyncBtnBg, () =>
                 {
                     if (settingsManager == null) return;
-                    settingsManager.SetVSync(!settingsManager.IsVSyncEnabled);
+                    if (!GameSettingsManager.IsWebGL)
+                    {
+                        settingsManager.SetVSync(!settingsManager.IsVSyncEnabled);
+                    }
                     RefreshUIFromSettings();
                     PlayClickSound();
                 },
@@ -626,7 +692,8 @@ namespace NightStand.UI
             CreateSingleFullRowToggle("Window Mode", out fullscreenBtnText, out fullscreenBtnBg, () =>
             {
                 if (settingsManager == null) return;
-                settingsManager.SetFullscreen(!settingsManager.IsFullscreen);
+                bool targetFullscreen = GameSettingsManager.IsWebGL ? !Screen.fullScreen : !settingsManager.IsFullscreen;
+                settingsManager.SetFullscreen(targetFullscreen);
                 RefreshUIFromSettings();
                 PlayClickSound();
             }, rowHeight: 35f);

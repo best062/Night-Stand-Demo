@@ -79,7 +79,52 @@ namespace NightStand.UI
             if (howToPlayButton != null) howToPlayButton.onClick.AddListener(ToggleManualPanel);
             if (closeManualButton != null) closeManualButton.onClick.AddListener(CloseManualPanel);
             if (settingsButton != null) settingsButton.onClick.AddListener(OnSettingsClicked);
-            if (quitButton != null) quitButton.onClick.AddListener(OnQuitClicked);
+            if (quitButton != null)
+            {
+                quitButton.onClick.AddListener(OnQuitClicked);
+                if (GameSettingsManager.IsWebGL)
+                {
+                    quitButton.gameObject.SetActive(false);
+                }
+            }
+
+            ConfigureResponsiveCanvasLayout();
+        }
+
+        private void ConfigureResponsiveCanvasLayout()
+        {
+            CanvasScaler scaler = GetComponentInParent<CanvasScaler>();
+            if (scaler != null && scaler.uiScaleMode == CanvasScaler.ScaleMode.ScaleWithScreenSize)
+            {
+                scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            }
+
+            if (leftMenuColumn != null)
+            {
+                RectTransform colRT = leftMenuColumn.GetComponent<RectTransform>();
+                if (colRT != null)
+                {
+                    colRT.anchorMin = new Vector2(0f, 0f);
+                    colRT.anchorMax = new Vector2(0f, 1f);
+                    colRT.pivot = new Vector2(0f, 0.5f);
+                    colRT.anchoredPosition = Vector2.zero;
+                    colRT.sizeDelta = new Vector2(570f, 0f);
+
+                    Transform accent = colRT.Find("SidebarRightAccent");
+                    if (accent != null)
+                    {
+                        RectTransform accRT = accent.GetComponent<RectTransform>();
+                        if (accRT != null)
+                        {
+                            accRT.anchorMin = new Vector2(1f, 0f);
+                            accRT.anchorMax = new Vector2(1f, 1f);
+                            accRT.pivot = new Vector2(0.5f, 0.5f);
+                            accRT.anchoredPosition = new Vector2(-2f, 0f);
+                            accRT.sizeDelta = new Vector2(4f, 0f);
+                        }
+                    }
+                }
+            }
         }
 
         private void Start()
@@ -229,6 +274,7 @@ namespace NightStand.UI
                 return;
             }
 
+            GameSettingsManager.Instance?.EnsureBgmPlayingAfterUserGesture();
             PlayClip(startShiftClip != null ? startShiftClip : buttonClickClip);
             StartCoroutine(TransitionToShiftRoutine());
         }
@@ -317,10 +363,17 @@ namespace NightStand.UI
         private void OnQuitClicked()
         {
             PlayClip(buttonClickClip);
-            PlayerPrefs.Save();
+            if (GameSettingsManager.Instance != null)
+            {
+                GameSettingsManager.Instance.SafeSavePrefs();
+            }
+            else
+            {
+                PlayerPrefs.Save();
+            }
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.isPlaying = false;
-#else
+#elif !UNITY_WEBGL
             Application.Quit();
 #endif
         }

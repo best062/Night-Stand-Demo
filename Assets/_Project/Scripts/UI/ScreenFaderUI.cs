@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace NightStand.UI
 {
@@ -14,6 +15,7 @@ namespace NightStand.UI
         [SerializeField] private CanvasGroup fadeCanvasGroup;
 
         private Coroutine currentFadeCoroutine;
+        private Image fadeImage;
 
         private void Awake()
         {
@@ -32,9 +34,11 @@ namespace NightStand.UI
 
             if (fadeCanvasGroup != null)
             {
+                fadeImage = fadeCanvasGroup.GetComponent<Image>();
                 fadeCanvasGroup.alpha = 0f;
                 fadeCanvasGroup.blocksRaycasts = false;
                 fadeCanvasGroup.interactable = false;
+                if (fadeImage != null) fadeImage.enabled = false;
             }
         }
 
@@ -60,6 +64,7 @@ namespace NightStand.UI
             {
                 fadeCanvasGroup.alpha = isBlack ? 1f : 0f;
                 fadeCanvasGroup.blocksRaycasts = isBlack;
+                if (fadeImage != null) fadeImage.enabled = fadeCanvasGroup.alpha > 0.001f;
             }
         }
 
@@ -87,8 +92,12 @@ namespace NightStand.UI
             if (duration <= 0f)
             {
                 fadeCanvasGroup.alpha = targetAlpha;
+                if (fadeImage != null) fadeImage.enabled = targetAlpha > 0.001f;
+                currentFadeCoroutine = null;
                 yield break;
             }
+
+            if (fadeImage != null) fadeImage.enabled = true;
 
             float elapsed = 0f;
             while (elapsed < duration)
@@ -99,6 +108,7 @@ namespace NightStand.UI
             }
 
             fadeCanvasGroup.alpha = targetAlpha;
+            if (fadeImage != null) fadeImage.enabled = targetAlpha > 0.001f;
             currentFadeCoroutine = null;
         }
     }

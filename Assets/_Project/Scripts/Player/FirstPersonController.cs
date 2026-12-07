@@ -1,8 +1,12 @@
 using System;
 using NightStand.Core;
 using NightStand.Equipment;
+using NightStand.UI;
+using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
+using UnityEngine.UI;
 
 namespace NightStand.Player
 {
@@ -35,8 +39,9 @@ namespace NightStand.Player
         public event Action<IInteractable> OnHoverInteractableChanged;
 
         public IInteractable CurrentInteractable { get; private set; }
-        public bool IsCursorLocked { get; private set; }
+        public bool IsCursorLocked => Cursor.lockState == CursorLockMode.Locked;
         public bool IsGameplayInputEnabled { get; private set; } = true;
+        public float LastCursorLockRequestTime { get; private set; } = -10f;
         public Transform PlayerCamera => playerCamera;
         public LayerMask InteractLayerMask => interactLayerMask;
 
@@ -47,6 +52,14 @@ namespace NightStand.Player
         private Vector2 smoothedMouseDelta;
         private float sensitivityMultiplier = 1f;
         private bool invertMouseY;
+        private bool wantsCursorLocked;
+        private bool wasLockedInLateUpdate;
+        private int framesSincePointerLocked;
+        private int relockConsumedFrame = -1;
+
+        // Lightweight isolated WebGL Pointer Lock Hint Overlay
+        private GameObject pointerHintCanvasObj;
+        private TMP_Text pointerHintText;
 
         // Zero-Alloc Raycast & Collider Cache (ป้องกันการเดินหา GetComponentInParent ซ้ำทุกเฟรม)
         private readonly RaycastHit[] raycastHitBuffer = new RaycastHit[8];
@@ -78,15 +91,28 @@ namespace NightStand.Player
         private void Start()
         {
             targetYaw = transform.eulerAngles.y;
+            EnsureWebGLPointerHintOverlay();
             SetCursorLocked(IsGameplayInputEnabled);
         }
 
         private void Update()
         {
+            UpdatePointerHintOverlay();
+
             if (!IsGameplayInputEnabled)
             {
                 smoothedMouseDelta = Vector2.zero;
                 return;
+            }
+
+            if (wantsCursorLocked && Cursor.lockState != CursorLockMode.Locked)
+            {
+                if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame &&
+                    (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject()))
+                {
+                    SetCursorLocked(true);
+                    relockConsumedFrame = Time.frameCount;
+                }
             }
 
             if (GameSettingsManager.Instance == null && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
@@ -108,7 +134,26 @@ namespace NightStand.Player
 
         private void LateUpdate()
         {
-            if (!IsGameplayInputEnabled || !IsCursorLocked)
+            bool isLockedNow = IsCursorLocked;
+            if (isLockedNow)
+            {
+                if (!wasLockedInLateUpdate)
+                {
+                    framesSincePointerLocked = 0;
+                    smoothedMouseDelta = Vector2.zero;
+                }
+                else
+                {
+                    framesSincePointerLocked++;
+                }
+            }
+            else
+            {
+                framesSincePointerLocked = 0;
+            }
+            wasLockedInLateUpdate = isLockedNow;
+
+            if (!IsGameplayInputEnabled || !isLockedNow)
             {
                 return;
             }
@@ -144,9 +189,16 @@ namespace NightStand.Player
 
         public void SetCursorLocked(bool locked)
         {
-            IsCursorLocked = locked;
+            wantsCursorLocked = locked;
+            if (locked)
+            {
+                LastCursorLockRequestTime = Time.unscaledTime;
+                framesSincePointerLocked = 0;
+            }
+
             Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !locked;
+            UpdatePointerHintOverlay();
         }
 
         public void SetSensitivityMultiplier(float multiplier, bool invertY)
@@ -162,7 +214,17 @@ namespace NightStand.Player
                 return;
             }
 
+            // กรอง Delta กระโดด 1-2 เฟรมแรกหลัง Browser เพิ่งล็อกเมาส์ (WebGL Pointer Lock API Spike)
+            if (framesSincePointerLocked < 2)
+            {
+                smoothedMouseDelta = Vector2.zero;
+                return;
+            }
+
             Vector2 rawDelta = Mouse.current.delta.ReadValue() * (mouseSensitivity * sensitivityMultiplier);
+            rawDelta.x = Mathf.Clamp(rawDelta.x, -45f, 45f);
+            rawDelta.y = Mathf.Clamp(rawDelta.y, -45f, 45f);
+
             float dt = Mathf.Clamp(Time.unscaledDeltaTime, 0.0005f, 0.05f);
             float blend = 1f - Mathf.Exp(-mouseMicroSmoothSpeed * dt);
             smoothedMouseDelta = Vector2.Lerp(smoothedMouseDelta, rawDelta, blend);
@@ -173,6 +235,74 @@ namespace NightStand.Player
 
             transform.rotation = Quaternion.Euler(0f, targetYaw, 0f);
             playerCamera.localRotation = Quaternion.Euler(cameraPitch, 0f, 0f);
+        }
+
+        private void EnsureWebGLPointerHintOverlay()
+        {
+            if (pointerHintCanvasObj != null)
+            {
+                return;
+            }
+
+            pointerHintCanvasObj = new GameObject("Runtime_WebGLPointerHintCanvas");
+            pointerHintCanvasObj.transform.SetParent(transform, false);
+            Canvas canvas = pointerHintCanvasObj.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 940;
+
+            CanvasScaler scaler = pointerHintCanvasObj.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+
+            GameObject pillObj = new GameObject("PointerHintPill");
+            pillObj.transform.SetParent(pointerHintCanvasObj.transform, false);
+            Image bg = pillObj.AddComponent<Image>();
+            bg.color = new Color(0.03f, 0.05f, 0.085f, 0.88f);
+            bg.raycastTarget = false;
+            RectTransform pillRT = bg.rectTransform;
+            pillRT.anchorMin = new Vector2(0.5f, 1f);
+            pillRT.anchorMax = new Vector2(0.5f, 1f);
+            pillRT.pivot = new Vector2(0.5f, 1f);
+            pillRT.anchoredPosition = new Vector2(0f, -18f);
+            pillRT.sizeDelta = new Vector2(490f, 36f);
+
+            GameObject txtObj = new GameObject("HintText");
+            txtObj.transform.SetParent(pillObj.transform, false);
+            TextMeshProUGUI tmp = txtObj.AddComponent<TextMeshProUGUI>();
+            tmp.text = "Click screen to lock mouse  |  [P] Pause & Settings";
+            tmp.fontSize = 15.5f;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.color = new Color(1f, 0.88f, 0.42f, 1f);
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.raycastTarget = false;
+            RectTransform txtRT = tmp.rectTransform;
+            txtRT.anchorMin = Vector2.zero;
+            txtRT.anchorMax = Vector2.one;
+            txtRT.offsetMin = new Vector2(10f, 2f);
+            txtRT.offsetMax = new Vector2(-10f, -2f);
+
+            pointerHintText = tmp;
+            pointerHintCanvasObj.SetActive(false);
+        }
+
+        private void UpdatePointerHintOverlay()
+        {
+            if (pointerHintCanvasObj == null)
+            {
+                return;
+            }
+
+            bool onTitle = MainMenuUI.Instance != null && MainMenuUI.Instance.IsTitleActive;
+            bool isGameOver = GameManager.Instance != null && GameManager.Instance.IsGameOver;
+            bool shouldShow = !onTitle && !isGameOver &&
+                              IsGameplayInputEnabled && wantsCursorLocked &&
+                              Cursor.lockState != CursorLockMode.Locked;
+
+            if (pointerHintCanvasObj.activeSelf != shouldShow)
+            {
+                pointerHintCanvasObj.SetActive(shouldShow);
+            }
         }
 
         private void HandleMovement()
@@ -275,7 +405,8 @@ namespace NightStand.Player
         private void HandleInteractionInput()
         {
             bool pressedInteract = Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame;
-            bool clickedLeft = Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame && IsCursorLocked;
+            bool clickedLeft = Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame &&
+                               IsCursorLocked && Time.frameCount != relockConsumedFrame;
 
             if (!pressedInteract && !clickedLeft)
             {

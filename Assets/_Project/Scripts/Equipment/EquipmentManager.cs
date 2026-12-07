@@ -42,6 +42,9 @@ namespace NightStand.Equipment
         public bool IsInputEnabled { get; private set; } = true;
         public IReadOnlyList<EquipmentSlot> Slots => slots;
 
+        private float scrollSwitchCooldown;
+        private const float ScrollSwitchCooldownSeconds = 0.12f;
+
         private void Awake()
         {
             if (playerCamera == null)
@@ -70,6 +73,11 @@ namespace NightStand.Equipment
 
         private void Update()
         {
+            if (scrollSwitchCooldown > 0f)
+            {
+                scrollSwitchCooldown -= Time.unscaledDeltaTime;
+            }
+
             if (!IsInputEnabled || slots.Count == 0)
             {
                 return;
@@ -292,11 +300,12 @@ namespace NightStand.Equipment
                 }
             }
 
-            if (Mouse.current != null)
+            if (Mouse.current != null && scrollSwitchCooldown <= 0f)
             {
                 float scrollY = Mouse.current.scroll.ReadValue().y;
                 if (Mathf.Abs(scrollY) > 0.01f)
                 {
+                    scrollSwitchCooldown = ScrollSwitchCooldownSeconds;
                     CycleSlot(scrollY > 0f ? -1 : 1);
                 }
             }

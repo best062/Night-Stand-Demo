@@ -1,6 +1,7 @@
 using System.Collections;
 using NightStand.Player;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace NightStand.Core
 {
@@ -25,6 +26,7 @@ namespace NightStand.Core
         [SerializeField, Range(0.1f, 1f)] private float scareVolumeScale = 0.52f;
 
         private Coroutine flashCoroutine;
+        private Image flashImage;
 
         private void Awake()
         {
@@ -43,8 +45,10 @@ namespace NightStand.Core
 
             if (horrorFlashCanvasGroup != null)
             {
+                flashImage = horrorFlashCanvasGroup.GetComponent<Image>();
                 horrorFlashCanvasGroup.alpha = 0f;
                 horrorFlashCanvasGroup.blocksRaycasts = false;
+                if (flashImage != null) flashImage.enabled = false;
             }
         }
 
@@ -77,6 +81,7 @@ namespace NightStand.Core
 
         private IEnumerator FlashVignetteRoutine()
         {
+            if (flashImage != null) flashImage.enabled = true;
             horrorFlashCanvasGroup.alpha = maxFlashAlpha;
             float elapsed = 0f;
 
@@ -88,6 +93,7 @@ namespace NightStand.Core
             }
 
             horrorFlashCanvasGroup.alpha = 0f;
+            if (flashImage != null) flashImage.enabled = false;
             flashCoroutine = null;
         }
     }

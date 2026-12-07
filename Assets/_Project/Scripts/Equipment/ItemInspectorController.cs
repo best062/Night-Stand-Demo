@@ -153,7 +153,7 @@ namespace NightStand.Equipment
 
             if (inspectHintText != null)
             {
-                inspectHintText.text = "[360° INSPECT MODE] Move Mouse / WASD: Rotate 360° | Scroll: Zoom | [F / ESC]: Exit";
+                inspectHintText.text = "[360° INSPECT MODE] Move or Drag Mouse / WASD+QE: Rotate 360° | Scroll: Zoom | [F / ESC]: Exit";
             }
         }
 
@@ -216,9 +216,14 @@ namespace NightStand.Equipment
 
             if (Mouse.current != null)
             {
-                Vector2 delta = Mouse.current.delta.ReadValue() * rotateSensitivity;
-                inspectedTarget.Rotate(cam.up, -delta.x, Space.World);
-                inspectedTarget.Rotate(cam.right, delta.y, Space.World);
+                if (Cursor.lockState == CursorLockMode.Locked || Mouse.current.leftButton.isPressed)
+                {
+                    Vector2 delta = Mouse.current.delta.ReadValue() * rotateSensitivity;
+                    delta.x = Mathf.Clamp(delta.x, -35f, 35f);
+                    delta.y = Mathf.Clamp(delta.y, -35f, 35f);
+                    inspectedTarget.Rotate(cam.up, -delta.x, Space.World);
+                    inspectedTarget.Rotate(cam.right, delta.y, Space.World);
+                }
 
                 float scroll = Mouse.current.scroll.ReadValue().y;
                 if (Mathf.Abs(scroll) > 0.01f && inspectCenterAnchor != null)

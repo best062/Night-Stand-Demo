@@ -71,7 +71,7 @@ namespace NightStand.UI
             if (Keyboard.current != null)
             {
                 bool shiftHeld = Keyboard.current.leftShiftKey.isPressed || Keyboard.current.rightShiftKey.isPressed;
-                if (shiftHeld && Keyboard.current.f1Key.wasPressedThisFrame)
+                if (shiftHeld && (Keyboard.current.f1Key.wasPressedThisFrame || Keyboard.current.f8Key.wasPressedThisFrame))
                 {
                     SetOpen(!IsOpen);
                 }

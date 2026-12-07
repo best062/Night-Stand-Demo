@@ -45,6 +45,7 @@ namespace NightStand.Core
         private static readonly int AtmosphereId = Shader.PropertyToID("_AtmosphereThickness");
 
         private Material runtimeSkyboxInstance;
+        private Camera[] cachedCameras;
         private float brightnessMultiplier = 1.0f;
         private int lastAppliedHour = -1;
         private int lastAppliedMinute = -1;
@@ -139,6 +140,19 @@ namespace NightStand.Core
 
         private void SetupRuntimeSkybox()
         {
+            cachedCameras = FindObjectsByType<Camera>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+
+            if (GameSettingsManager.IsWebGL)
+            {
+                // บน WebGL ข้าม Skybox/Procedural Shader ที่คำนวณ Rayleigh/Mie Scatter ทุกพิกเซล แล้วใช้ SolidColor กลืนกับสีหมอกแทน
+                RenderSettings.skybox = null;
+                RenderSettings.ambientMode = AmbientMode.Trilight;
+                RenderSettings.fog = true;
+                RenderSettings.fogMode = FogMode.ExponentialSquared;
+                RenderSettings.fogDensity = 0.028f;
+                return;
+            }
+
             if (proceduralSkyboxMaterial != null)
             {
                 runtimeSkyboxInstance = new Material(proceduralSkyboxMaterial);
@@ -174,7 +188,7 @@ namespace NightStand.Core
         }
 
         /// <summary>
-        /// ปรับสมดุลความโปร่งของพาร์ติเคิลหมอกในฉากให้อัตโนมัติ (ใช้งานได้ทันทีแม้ยังไม่ Generate Scene ใหม่)
+        /// ปรับสมดุลความโปร่งของพาร์ติเคิลหมอกในฉากให้อัตโนมัติ (และลด Overdraw บน WebGL โดยยังคงบรรยากาศหมอกครบถ้วน)
         /// </summary>
         private static void BoostExistingGroundFogIfPresent()
         {
@@ -184,6 +198,8 @@ namespace NightStand.Core
                 return;
             }
 
+            bool isWebGL = GameSettingsManager.IsWebGL;
+
             Transform legacyMist = fxRoot.transform.Find("NightGround_RollingMist");
             if (legacyMist != null)
             {
@@ -192,17 +208,78 @@ namespace NightStand.Core
                 {
                     ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                     var main = ps.main;
-                    main.maxParticles = 65;
+                    main.maxParticles = isWebGL ? 24 : 65;
                     main.startSize = new ParticleSystem.MinMaxCurve(5.2f, 9.2f);
-                    main.startColor = new Color(0.68f, 0.80f, 0.92f, 0.10f);
+                    main.startColor = new Color(0.68f, 0.80f, 0.92f, isWebGL ? 0.12f : 0.10f);
                     var em = ps.emission;
-                    em.rateOverTime = 5.2f;
+                    em.rateOverTime = isWebGL ? 2.4f : 5.2f;
+                    if (isWebGL)
+                    {
+                        ParticleSystemRenderer psr = ps.GetComponent<ParticleSystemRenderer>();
+                        if (psr != null) psr.maxParticleSize = 0.28f;
+                    }
                     ps.Play(true);
                 }
             }
 
-            AdjustFogEmitterOpacity(fxRoot.transform.Find("Road_LowRollingFog"), 0.11f, 65, 5.5f);
-            AdjustFogEmitterOpacity(fxRoot.transform.Find("Forest_MidFogBanks"), 0.075f, 45, 3.4f);
+            Transform roadFog = fxRoot.transform.Find("Road_LowRollingFog");
+            Transform forestFog = fxRoot.transform.Find("Forest_MidFogBanks");
+            Transform motes = fxRoot.transform.Find("NightRoad_FloatingMotes");
+
+            if (isWebGL)
+            {
+                OptimizeFogEmitterForWebGL(roadFog, 0.13f, 24, 2.4f, 0.28f);
+                OptimizeFogEmitterForWebGL(forestFog, 0.085f, 16, 1.6f, 0.26f);
+
+                if (motes != null)
+                {
+                    ParticleSystem motesPs = motes.GetComponent<ParticleSystem>();
+                    if (motesPs != null)
+                    {
+                        motesPs.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                        var main = motesPs.main;
+                        main.maxParticles = 30;
+                        var em = motesPs.emission;
+                        em.rateOverTime = 5f;
+                        motesPs.Play(true);
+                    }
+                }
+            }
+            else
+            {
+                AdjustFogEmitterOpacity(roadFog, 0.11f, 65, 5.5f);
+                AdjustFogEmitterOpacity(forestFog, 0.075f, 45, 3.4f);
+            }
+        }
+
+        private static void OptimizeFogEmitterForWebGL(
+            Transform target,
+            float alpha,
+            int maxParticles,
+            float rateOverTime,
+            float maxParticleScreenSize)
+        {
+            if (target == null) return;
+            ParticleSystem ps = target.GetComponent<ParticleSystem>();
+            if (ps == null) return;
+
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            Color c = main.startColor.color;
+            c.a = alpha;
+            main.startColor = c;
+            main.maxParticles = maxParticles;
+
+            var em = ps.emission;
+            em.rateOverTime = rateOverTime;
+
+            ParticleSystemRenderer psr = ps.GetComponent<ParticleSystemRenderer>();
+            if (psr != null)
+            {
+                psr.maxParticleSize = maxParticleScreenSize;
+            }
+
+            ps.Play(true);
         }
 
         private static void AdjustFogEmitterOpacity(Transform target, float maxAlpha, int maxParticles, float rateOverTime)
@@ -303,6 +380,18 @@ namespace NightStand.Core
                 if (hasGroundColorProp) runtimeSkyboxInstance.SetColor(GroundColorId, finalFog * 0.96f);
                 if (hasExposureProp) runtimeSkyboxInstance.SetFloat(ExposureId, exposure * bMult);
                 if (hasAtmosphereProp) runtimeSkyboxInstance.SetFloat(AtmosphereId, atmosphere);
+            }
+            else if (GameSettingsManager.IsWebGL && cachedCameras != null)
+            {
+                Color webSkyCol = Color.Lerp(finalFog, skyTint * bMult, 0.35f);
+                for (int i = 0; i < cachedCameras.Length; i++)
+                {
+                    if (cachedCameras[i] != null)
+                    {
+                        cachedCameras[i].clearFlags = CameraClearFlags.SolidColor;
+                        cachedCameras[i].backgroundColor = webSkyCol;
+                    }
+                }
             }
 
             RenderSettings.ambientMode = AmbientMode.Trilight;

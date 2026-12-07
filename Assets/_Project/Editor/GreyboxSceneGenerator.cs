@@ -611,17 +611,24 @@ namespace NightStand.Editor
 
         private static void ConfigureUrpAdditionalLightLimit()
         {
-            // เพิ่มจำนวนไฟเสริมต่อวัตถุ (Per-Object Additional Lights) เป็นค่าสูงสุดของ Forward Renderer เพื่อให้เสาไฟหลายต้นส่องถึงพื้นพร้อมกัน
-            UniversalRenderPipelineAsset urp = QualitySettings.renderPipeline as UniversalRenderPipelineAsset;
-            if (urp == null)
+            // ตั้งจำนวนไฟเสริมต่อวัตถุ: PC = 8 ดวง, Mobile/WebGL = 4 ดวง (ลดภาระ Fragment Shader บน WebGL)
+            string[] urpGuids = AssetDatabase.FindAssets("t:UniversalRenderPipelineAsset");
+            for (int i = 0; i < urpGuids.Length; i++)
             {
-                urp = GraphicsSettings.defaultRenderPipeline as UniversalRenderPipelineAsset;
-            }
+                string assetPath = AssetDatabase.GUIDToAssetPath(urpGuids[i]);
+                UniversalRenderPipelineAsset asset = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(assetPath);
+                if (asset == null)
+                {
+                    continue;
+                }
 
-            if (urp != null && urp.maxAdditionalLightsCount < 8)
-            {
-                urp.maxAdditionalLightsCount = 8;
-                EditorUtility.SetDirty(urp);
+                bool isMobileOrWebGL = assetPath.IndexOf("Mobile", System.StringComparison.OrdinalIgnoreCase) >= 0;
+                int desiredLights = isMobileOrWebGL ? 4 : 8;
+                if (asset.maxAdditionalLightsCount != desiredLights)
+                {
+                    asset.maxAdditionalLightsCount = desiredLights;
+                    EditorUtility.SetDirty(asset);
+                }
             }
         }
 
@@ -3630,6 +3637,7 @@ namespace NightStand.Editor
             CanvasScaler scaler = canvasObj.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920, 1080);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             canvasObj.AddComponent<GraphicRaycaster>();
 
             // 1. Tactical Crosshair & Interaction Prompt
@@ -3833,8 +3841,8 @@ namespace NightStand.Editor
             emSO.FindProperty("mainMenuButton").objectReferenceValue = endMainMenuBtn;
             emSO.ApplyModifiedPropertiesWithoutUndo();
 
-            // 7b. Hidden Developer Admin Panel (Toggle secretly with Shift + F1; no HUD hint shown) & Settings Hint (ESC / P)
-            TMP_Text settingsHintTxt = CreateTMP(canvasObj.transform, "SettingsHintText", "[ESC / P] Settings", new Vector2(1f, 0f), new Vector2(-120f, 32f), new Vector2(240f, 28f), 16, TextAlignmentOptions.Right);
+            // 7b. Hidden Developer Admin Panel (Toggle secretly with Shift + F1 / F8; no HUD hint shown) & Settings Hint (P / ESC)
+            TMP_Text settingsHintTxt = CreateTMP(canvasObj.transform, "SettingsHintText", "[P / ESC] Settings", new Vector2(1f, 0f), new Vector2(-120f, 32f), new Vector2(240f, 28f), 16, TextAlignmentOptions.Right);
 
             GameObject adminPanel = CreatePanel(canvasObj.transform, "AdminPanel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(880f, 580f), new Color(0.06f, 0.08f, 0.11f, 0.96f));
             CreateTMP(adminPanel.transform, "AdminHeader", "NIGHT STAND - DEVELOPER ADMIN PANEL (SHIFT + F1)", new Vector2(0.5f, 1f), new Vector2(0f, -28f), new Vector2(820f, 40f), 22, TextAlignmentOptions.Center);
@@ -3912,9 +3920,22 @@ namespace NightStand.Editor
 
             GameObject titleScreenRoot = CreateFullScreenOverlay(canvasObj.transform, "TitleScreenPanel", new Color(0.01f, 0.015f, 0.03f, 0.24f));
 
-            // Left Atmospheric Title Sidebar
-            GameObject leftMenuCol = CreatePanel(titleScreenRoot.transform, "LeftTitleSidebar", new Vector2(0f, 0.5f), new Vector2(285f, 0f), new Vector2(570f, 1080f), new Color(0.03f, 0.045f, 0.075f, 0.92f));
-            CreatePanel(leftMenuCol.transform, "SidebarRightAccent", new Vector2(1f, 0.5f), new Vector2(-2f, 0f), new Vector2(4f, 1080f), new Color(1f, 0.80f, 0.25f, 0.88f));
+            // Left Atmospheric Title Sidebar (Vertical stretch so it fills 16:9, 16:10, and itch.io embeds seamlessly)
+            GameObject leftMenuCol = CreatePanel(titleScreenRoot.transform, "LeftTitleSidebar", new Vector2(0f, 0.5f), Vector2.zero, new Vector2(570f, 0f), new Color(0.03f, 0.045f, 0.075f, 0.92f));
+            RectTransform leftColRT = leftMenuCol.GetComponent<RectTransform>();
+            leftColRT.anchorMin = new Vector2(0f, 0f);
+            leftColRT.anchorMax = new Vector2(0f, 1f);
+            leftColRT.pivot = new Vector2(0f, 0.5f);
+            leftColRT.anchoredPosition = Vector2.zero;
+            leftColRT.sizeDelta = new Vector2(570f, 0f);
+
+            GameObject rightAccent = CreatePanel(leftMenuCol.transform, "SidebarRightAccent", new Vector2(1f, 0.5f), new Vector2(-2f, 0f), new Vector2(4f, 0f), new Color(1f, 0.80f, 0.25f, 0.88f));
+            RectTransform rightAccRT = rightAccent.GetComponent<RectTransform>();
+            rightAccRT.anchorMin = new Vector2(1f, 0f);
+            rightAccRT.anchorMax = new Vector2(1f, 1f);
+            rightAccRT.pivot = new Vector2(0.5f, 0.5f);
+            rightAccRT.anchoredPosition = new Vector2(-2f, 0f);
+            rightAccRT.sizeDelta = new Vector2(4f, 0f);
 
             TMP_Text divBadge = CreateTMP(leftMenuCol.transform, "DivisionBadge", "VILLAGE SECURITY DIVISION // SHIFT 18:00 - 06:00", new Vector2(0.5f, 1f), new Vector2(0f, -155f), new Vector2(470f, 28f), 14, TextAlignmentOptions.Left);
             divBadge.color = new Color(0.45f, 0.86f, 1f, 0.95f);
